@@ -406,6 +406,8 @@ export default function App() {
             totalFinds={captures.length}
             showStreak={settings.showStreak}
             onToggleStreak={handleToggleStreak}
+            deskSetup={userData.data?.deskSetup}
+            ownedDecor={ownedDecor}
             onClose={closeScreen}
           />
         );

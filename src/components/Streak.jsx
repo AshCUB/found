@@ -1,4 +1,15 @@
+import { useMemo } from 'react';
 import { fromDateKey } from '../utils/date';
+import { normalizeDeskSetup } from '../data/deskDecor';
+import { DeskScene } from './DeskDecor';
+
+const LINE_HEIGHT = '4.333cqw';
+const HAND_DRAWN_CIRCLE = {
+  borderRadius: '48% 52% 45% 55% / 55% 48% 52% 45%',
+};
+
+const STAT_ROTATIONS = [-0.7, 0.5, -0.3];
+const DAY_ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -0.5];
 
 export default function Streak({
   streakData,
@@ -6,10 +17,13 @@ export default function Streak({
   showStreak,
   onToggleStreak,
   onClose,
+  deskSetup,
+  ownedDecor,
 }) {
   // The setting updates right away and is rolled back by the app if saving fails.
-  const handleToggle = () => onToggleStreak(!showStreak);
+  const handleCheckboxChange = (event) => onToggleStreak(event.target.checked);
 
+  const desk = useMemo(() => normalizeDeskSetup(deskSetup, ownedDecor), [deskSetup, ownedDecor]);
   const weekData = streakData.weekData || [];
 
   const getDayName = (dateStr) => {
@@ -21,10 +35,10 @@ export default function Streak({
   };
 
   const dayClass = (day) => {
-    if (day.completed) return 'bg-green text-white';
-    if (day.saved) return 'bg-white text-green border-2 border-green border-dashed';
-    if (day.isToday) return 'bg-grey text-black border-2 border-green';
-    return 'bg-grey text-dark-grey';
+    if (day.completed) return 'border-2 border-green bg-green/80 text-white';
+    if (day.saved) return 'border-2 border-dashed border-green bg-transparent text-green';
+    if (day.isToday) return 'border-2 border-green bg-white/40 text-black';
+    return 'border border-dark-grey/30 bg-transparent text-dark-grey';
   };
 
   const stats = [
@@ -34,83 +48,125 @@ export default function Streak({
   ];
 
   return (
-    <div className="min-h-screen bg-grey animate-fade-in pb-lg">
-      {/* Header */}
-      <div className="p-lg pb-md max-w-md mx-auto">
-        <button
-          onClick={onClose}
-          className="font-buttons text-sm text-dark-grey hover:text-green transition-colors mb-lg"
-        >
-          ← Back
-        </button>
-
-        <h1 className="font-primary text-3xl text-green mb-md">
-          Your Streak
-        </h1>
+    <div className="relative min-h-screen overflow-hidden animate-fade-in pb-lg">
+      <div className="absolute inset-0">
+        <DeskScene setup={desk} className="h-full w-full" />
       </div>
+      <div className="absolute inset-0 bg-black/10 pointer-events-none" />
 
-      {/* Streak Stats */}
-      <div className="px-lg mb-lg max-w-md mx-auto">
-        <div className="bg-white p-lg rounded-lg shadow-sm mb-lg">
-          <div className="grid grid-cols-3 text-center divide-x divide-grey">
-            {stats.map((stat) => (
-              <div key={stat.label}>
-                <p className="font-body text-xs text-dark-grey mb-xs">{stat.label}</p>
-                <p className="font-primary text-3xl text-green">{stat.value}</p>
-                <p className="font-body text-xs text-dark-grey">{stat.unit}</p>
-              </div>
-            ))}
-          </div>
+      <div className="relative z-10 flex min-h-screen flex-col items-center px-lg py-lg">
+        {/* Header */}
+        <div className="w-full max-w-xl">
+          <button
+            onClick={onClose}
+            className="font-buttons text-sm text-white hover:opacity-75 transition-opacity mb-lg drop-shadow-md"
+          >
+            ← Back
+          </button>
         </div>
 
-        {/* Week View */}
-        <div className="bg-white p-lg rounded-lg shadow-sm mb-lg">
-          <h3 className="font-buttons text-sm text-black mb-md">This Week</h3>
-          <div className="grid grid-cols-7 gap-xs">
-            {weekData.map((day) => (
-              <div key={day.date} className="text-center">
-                <p className="font-body text-xs text-dark-grey mb-xs">
-                  {getDayName(day.date)}
-                </p>
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center mx-auto ${dayClass(day)}`}
-                  aria-label={`${getDayName(day.date)} ${getDayNumber(day.date)}${day.completed ? ', found' : day.saved ? ', saved' : ''}`}
-                >
-                  <span className="font-body text-xs" aria-hidden="true">
-                    {getDayNumber(day.date)}
-                  </span>
+        <div className="flex w-full flex-1 items-center justify-center">
+          <div
+            className="relative w-full"
+            style={{ aspectRatio: '900 / 1172', maxWidth: '560px', transform: 'rotate(-1deg)', containerType: 'inline-size' }}
+          >
+            <img
+              src="images/streak-notebook.webp"
+              alt=""
+              aria-hidden="true"
+              draggable="false"
+              className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill drop-shadow-xl"
+            />
+
+            <div
+              className="absolute text-[#24364f]"
+              style={{ left: '13%', top: '10.8%', width: '69.5%', lineHeight: LINE_HEIGHT }}
+            >
+              <h1
+                className="font-primary m-0"
+                style={{ fontSize: '4cqw', lineHeight: LINE_HEIGHT, transform: 'rotate(-1deg)' }}
+              >
+                <span className="block">Streak</span>
+                <span className="block">notes</span>
+              </h1>
+
+              <div aria-hidden="true" style={{ height: LINE_HEIGHT }} />
+
+              {/* Streak Stats */}
+              <div>
+                {stats.map((stat, index) => (
+                  <div
+                    key={stat.label}
+                    className="flex items-baseline justify-between gap-sm"
+                    style={{ lineHeight: LINE_HEIGHT, marginBottom: LINE_HEIGHT, transform: `rotate(${STAT_ROTATIONS[index % STAT_ROTATIONS.length]}deg)` }}
+                  >
+                    <p className="font-body m-0 uppercase tracking-widest" style={{ fontSize: '2.7cqw' }}>{stat.label}</p>
+                    <p className="m-0">
+                      <span className="font-primary leading-none text-green" style={{ fontSize: '3.4cqw' }}>{stat.value}</span>{' '}
+                      <span className="font-body" style={{ fontSize: '2.5cqw' }}>{stat.unit}</span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div aria-hidden="true" style={{ height: LINE_HEIGHT }} />
+
+              {/* Week View */}
+              <div style={{ marginBottom: LINE_HEIGHT, transform: 'rotate(0.4deg)' }}>
+                <h3 className="font-buttons m-0 text-black" style={{ fontSize: '2.9cqw', lineHeight: LINE_HEIGHT }}>This week</h3>
+                <div className="grid grid-cols-7 gap-[2px]" style={{ lineHeight: LINE_HEIGHT }}>
+                  {weekData.map((day) => (
+                    <p key={day.date} className="font-body m-0 text-center text-dark-grey" style={{ fontSize: '2.2cqw' }}>
+                      {getDayName(day.date)}
+                    </p>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-[2px]" style={{ lineHeight: LINE_HEIGHT }}>
+                  {weekData.map((day, index) => (
+                    <div key={day.date} className="flex items-center justify-center">
+                      <div
+                        className={`flex items-center justify-center ${dayClass(day)}`}
+                        style={{
+                          ...HAND_DRAWN_CIRCLE,
+                          width: '3.7cqw',
+                          height: '3.7cqw',
+                          transform: `rotate(${DAY_ROTATIONS[index % DAY_ROTATIONS.length]}deg)`,
+                        }}
+                        aria-label={`${getDayName(day.date)} ${getDayNumber(day.date)}${day.completed ? ', found' : day.saved ? ', saved' : ''}`}
+                      >
+                        <span className="font-body" style={{ fontSize: '2.2cqw' }} aria-hidden="true">
+                          {getDayNumber(day.date)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
 
-        {/* Toggle Streak Display */}
-        <div className="bg-white p-md rounded-lg shadow-sm">
-          <div className="flex items-center justify-between gap-md">
-            <div>
-              <p id="show-streak-label" className="font-buttons text-sm text-black mb-xs">
-                Show streak on home
-              </p>
-              <p className="font-body text-xs text-dark-grey">
-                Hide streak if you find it stressful
-              </p>
+              <div aria-hidden="true" style={{ height: LINE_HEIGHT }} />
+
+              {/* Toggle Streak Display */}
+              <div style={{ transform: 'rotate(-0.4deg)' }}>
+                <div
+                  className="flex items-center justify-between gap-sm"
+                  style={{ lineHeight: LINE_HEIGHT }}
+                >
+                  <p id="show-streak-label" className="font-buttons m-0 min-w-0 flex-1 text-black" style={{ fontSize: '2.7cqw' }}>
+                    Show streak on home
+                  </p>
+                  <input
+                    type="checkbox"
+                    checked={showStreak}
+                    onChange={handleCheckboxChange}
+                    aria-labelledby="show-streak-label"
+                    className="h-4 w-4 flex-shrink-0 cursor-pointer accent-green"
+                  />
+                </div>
+                <p className="font-body m-0 text-dark-grey" style={{ fontSize: '2.3cqw', lineHeight: LINE_HEIGHT }}>
+                  Hide it if it feels stressful
+                </p>
+              </div>
             </div>
-            <button
-              onClick={handleToggle}
-              role="switch"
-              aria-checked={showStreak}
-              aria-labelledby="show-streak-label"
-              className={`w-12 h-6 rounded-full transition-colors flex-shrink-0 ${
-                showStreak ? 'bg-green' : 'bg-dark-grey'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                  showStreak ? 'translate-x-6' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
           </div>
         </div>
       </div>

@@ -6,6 +6,30 @@ import ProgressBar from './ProgressBar';
 // Testing only: shows the image and name of finds that haven't been found yet. Set to false before release.
 const REVEAL_UNFOUND_FINDS = true;
 
+const CORK_BOARD_BACKGROUND = {
+  backgroundColor: '#c98c52',
+  backgroundImage: "url('images/pin-board-pattern.webp')",
+  backgroundRepeat: 'repeat',
+  backgroundSize: '420px 420px',
+};
+
+const POLAROID_FRAMES = [
+  {
+    src: 'images/list-frames/polaroid-blue-pin.webp',
+    aspectRatio: '700 / 916',
+    photo: { left: 6.64, top: 13.97, width: 86.96, height: 66.79 },
+    labelTop: 86,
+  },
+  {
+    src: 'images/list-frames/polaroid-red-pin.webp',
+    aspectRatio: '700 / 906',
+    photo: { left: 5.91, top: 12.5, width: 83.29, height: 66.27 },
+    labelTop: 85,
+  },
+];
+
+const CARD_ROTATIONS = [-1.8, 1.3, -0.9, 1.7];
+
 export default function ListPage({
   subscribedListIds,
   initialListId,
@@ -21,7 +45,7 @@ export default function ListPage({
 
   if (!selectedListId) {
     return (
-      <div className="min-h-screen bg-grey p-lg animate-fade-in">
+      <div className="min-h-screen p-lg animate-fade-in text-center" style={CORK_BOARD_BACKGROUND}>
         <button
           onClick={onClose}
           className="font-buttons text-sm text-dark-grey hover:text-green transition-colors mb-lg"
@@ -56,9 +80,9 @@ export default function ListPage({
   };
 
   return (
-    <div className="min-h-screen bg-grey animate-fade-in pb-lg">
+    <div className="min-h-screen animate-fade-in pb-3xl" style={CORK_BOARD_BACKGROUND}>
       {/* Header */}
-      <div className="p-lg pb-md max-w-md mx-auto">
+      <div className="p-lg pb-md max-w-7xl mx-auto text-center">
         <button
           onClick={onClose}
           className="font-buttons text-sm text-dark-grey hover:text-green transition-colors mb-lg"
@@ -68,7 +92,7 @@ export default function ListPage({
 
         {/* List Selector */}
         {(subscribedListIds.length > 1 || canAddList) && (
-          <div className="flex gap-xs overflow-x-auto pb-md">
+          <div className="flex flex-wrap justify-center gap-xs pb-md">
             {subscribedListIds.length > 1 && subscribedListIds.map((listId) => {
               const l = focusLists.find((list) => list.id === listId);
               return (
@@ -99,30 +123,40 @@ export default function ListPage({
       </div>
 
       {/* List Content */}
-      <div className="px-lg max-w-md mx-auto">
-        <div className="mb-lg">
-          <h1 className="font-primary text-3xl text-green mb-xs">
-            {list?.name}
-          </h1>
-          {list?.description && (
-            <p className="font-body text-sm text-dark-grey mb-md">{list.description}</p>
-          )}
-          <div className="flex items-center gap-md">
-            <ProgressBar value={found} total={total} label={`${list?.name} progress`} className="h-sm" />
-            <p className="font-body text-xs text-dark-grey whitespace-nowrap">
-              {found} of {total} found
-            </p>
+      <div className="px-lg max-w-7xl mx-auto">
+        <div className="relative mx-auto mb-lg max-w-md p-lg pt-xl text-center" style={{ transform: 'rotate(-0.5deg)' }}>
+          <img
+            src="images/paper-backdrop.webp"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+            className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill drop-shadow-md"
+          />
+          <div aria-hidden="true" className="absolute left-1/2 top-sm z-10 h-3 w-3 -translate-x-1/2 rounded-full bg-green shadow-sm" />
+          <div className="relative z-10">
+            <h1 className="font-primary text-3xl text-green mb-xs">
+              {list?.name}
+            </h1>
+            {list?.description && (
+              <p className="font-body text-sm text-dark-grey mb-md">{list.description}</p>
+            )}
+            <div className="flex items-center justify-center gap-md">
+              <ProgressBar value={found} total={total} label={`${list?.name} progress`} className="h-sm max-w-[180px]" />
+              <p className="font-body text-xs text-dark-grey whitespace-nowrap">
+                {found} of {total} found
+              </p>
+            </div>
+            {complete && (
+              <p className="font-buttons text-sm text-green mt-md">
+                You've found everything on this list.
+              </p>
+            )}
           </div>
-          {complete && (
-            <p className="font-buttons text-sm text-green mt-md">
-              You've found everything on this list.
-            </p>
-          )}
         </div>
 
         {/* Warning for Wildflowers and Animals */}
         {list?.warning && (
-          <div className="bg-white p-md rounded-lg mb-lg shadow-sm">
+          <div className="mx-auto max-w-md bg-white p-md rounded-lg mb-lg shadow-sm text-center">
             <p className="font-body text-xs text-dark-grey italic">
               {list.warning}
             </p>
@@ -130,42 +164,80 @@ export default function ListPage({
         )}
 
         {/* Items Grid */}
-        <div className="grid grid-cols-2 gap-md">
-          {list?.items.map((item) => {
-            const isCaptured = capturedItemIds.includes(item.id);
-            return isCaptured ? (
-              <div key={item.id} className="p-md rounded-lg bg-white shadow-sm">
-                <ItemImage src={item.image} alt={item.name} fitPadding="p-sm" className="w-full h-24 rounded-lg mb-md" />
-                <p className="font-buttons text-sm text-black text-center">
-                  {item.name}
-                </p>
-              </div>
-            ) : REVEAL_UNFOUND_FINDS ? (
-              <button
-                key={item.id}
-                onClick={() => handleItemClick(item)}
-                className="p-md rounded-lg bg-white/60 border-2 border-dashed border-dark-grey/30 hover:border-green transition-colors"
-              >
-                <ItemImage src={item.image} alt={item.name} fitPadding="p-sm" className="w-full h-24 rounded-lg mb-md" />
-                <p className="font-buttons text-sm text-dark-grey text-center">
-                  {item.name}
-                </p>
-              </button>
-            ) : (
-              <button
-                key={item.id}
-                onClick={() => handleItemClick(item)}
-                aria-label="Undiscovered item"
-                className="p-md rounded-lg bg-dark-grey/10 opacity-50 hover:opacity-70 transition-opacity"
-              >
-                <div className="w-full h-24 rounded-lg bg-green/10 flex items-center justify-center">
-                  <span className="font-body text-xs text-dark-grey">?</span>
-                </div>
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-lg md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          {list?.items.map((item, index) => (
+            <PolaroidCard
+              key={item.id}
+              item={item}
+              index={index}
+              isCaptured={capturedItemIds.includes(item.id)}
+              revealUnfound={REVEAL_UNFOUND_FINDS}
+              onCapture={() => handleItemClick(item)}
+            />
+          ))}
         </div>
       </div>
     </div>
+  );
+}
+
+function PolaroidCard({ item, index, isCaptured, revealUnfound, onCapture }) {
+  const frame = POLAROID_FRAMES[index % POLAROID_FRAMES.length];
+  const rotation = CARD_ROTATIONS[index % CARD_ROTATIONS.length];
+  const visible = isCaptured || revealUnfound;
+
+  const card = (
+    <div
+      className="relative w-full select-none"
+      style={{ aspectRatio: frame.aspectRatio, transform: `rotate(${rotation}deg)` }}
+    >
+      <div
+        className="absolute overflow-hidden"
+        style={{
+          left: `${frame.photo.left}%`,
+          top: `${frame.photo.top}%`,
+          width: `${frame.photo.width}%`,
+          height: `${frame.photo.height}%`,
+        }}
+      >
+        {visible ? (
+          <ItemImage src={item.image} alt={item.name} fitPadding="p-xs" className="h-full w-full" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-green/10">
+            <span className="font-body text-xl text-dark-grey">?</span>
+          </div>
+        )}
+      </div>
+      <img
+        src={frame.src}
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        className="pointer-events-none absolute inset-0 z-10 h-full w-full select-none object-fill"
+      />
+      {visible && (
+        <p
+          className="absolute z-20 m-0 overflow-hidden text-ellipsis whitespace-nowrap text-center font-body text-[11px] leading-tight text-dark-grey"
+          style={{ left: '11%', top: `${frame.labelTop}%`, width: '78%' }}
+        >
+          {item.name}
+        </p>
+      )}
+    </div>
+  );
+
+  if (isCaptured) {
+    return <div>{card}</div>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onCapture}
+      aria-label={revealUnfound ? `Capture ${item.name}` : 'Undiscovered item'}
+      className="block w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left transition-transform duration-200 hover:scale-[1.03] focus:outline-none focus-visible:ring-4 focus-visible:ring-green/50"
+    >
+      {card}
+    </button>
   );
 }
