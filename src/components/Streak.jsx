@@ -1,15 +1,16 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { fromDateKey } from '../utils/date';
 import { normalizeDeskSetup } from '../data/deskDecor';
 import { DeskScene } from './DeskDecor';
 
-const LINE_HEIGHT = '4.333cqw';
-const HAND_DRAWN_CIRCLE = {
-  borderRadius: '48% 52% 45% 55% / 55% 48% 52% 45%',
-};
+const LINE_SPACING = 4;
+const ruledLineHeight = (count = 1) => `${(count * LINE_SPACING).toFixed(3)}cqw`;
+const LINE_HEIGHT = ruledLineHeight(1);
+const NOTEBOOK_LINES = Array.from({ length: 26 }, (_, index) => index + 1);
 
-const STAT_ROTATIONS = [-0.7, 0.5, -0.3];
-const DAY_ROTATIONS = [-2, 1.5, -1, 2, -1.5, 1, -0.5];
+function BlankLines({ count }) {
+  return <div aria-hidden="true" style={{ height: ruledLineHeight(count) }} />;
+}
 
 export default function Streak({
   streakData,
@@ -27,7 +28,7 @@ export default function Streak({
   const weekData = streakData.weekData || [];
 
   const getDayName = (dateStr) => {
-    return fromDateKey(dateStr).toLocaleDateString('en-US', { weekday: 'short' });
+    return fromDateKey(dateStr).toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
   };
 
   const getDayNumber = (dateStr) => {
@@ -35,16 +36,16 @@ export default function Streak({
   };
 
   const dayClass = (day) => {
-    if (day.completed) return 'border-2 border-green bg-green/80 text-white';
-    if (day.saved) return 'border-2 border-dashed border-green bg-transparent text-green';
-    if (day.isToday) return 'border-2 border-green bg-white/40 text-black';
-    return 'border border-dark-grey/30 bg-transparent text-dark-grey';
+    if (day.completed) return 'border-2 border-black bg-green text-white';
+    if (day.saved) return 'border-2 border-dashed border-green bg-[#f0eee9] text-green';
+    if (day.isToday) return 'border-2 border-green bg-[#f0eee9] text-black';
+    return 'border-2 border-black/70 bg-[#f0eee9] text-dark-grey';
   };
 
   const stats = [
-    { label: 'Current', value: streakData.currentStreak, unit: streakData.currentStreak === 1 ? 'day' : 'days' },
-    { label: 'Longest', value: streakData.longestStreak, unit: streakData.longestStreak === 1 ? 'day' : 'days' },
-    { label: 'Total', value: totalFinds, unit: totalFinds === 1 ? 'find' : 'finds' },
+    { label: 'CURRENT', value: streakData.currentStreak, unit: streakData.currentStreak === 1 ? 'DAY' : 'DAYS' },
+    { label: 'LONGEST', value: streakData.longestStreak, unit: streakData.longestStreak === 1 ? 'DAY' : 'DAYS' },
+    { label: 'TOTAL', value: totalFinds, unit: totalFinds === 1 ? 'FIND' : 'FINDS' },
   ];
 
   return (
@@ -68,10 +69,10 @@ export default function Streak({
         <div className="flex w-full flex-1 items-center justify-center">
           <div
             className="relative w-full"
-            style={{ aspectRatio: '900 / 1172', maxWidth: '560px', transform: 'rotate(-1deg)', containerType: 'inline-size' }}
+            style={{ aspectRatio: '900 / 1129', maxWidth: '560px', containerType: 'inline-size' }}
           >
             <img
-              src="images/streak-notebook.webp"
+              src="images/blank-notebook.webp"
               alt=""
               aria-hidden="true"
               draggable="false"
@@ -79,92 +80,116 @@ export default function Streak({
             />
 
             <div
-              className="absolute text-[#24364f]"
-              style={{ left: '13%', top: '10.8%', width: '69.5%', lineHeight: LINE_HEIGHT }}
+              className="absolute text-[#111111]"
+              style={{ left: '13.5%', top: '7%', width: '73%', bottom: '8%' }}
             >
-              <h1
-                className="font-primary m-0"
-                style={{ fontSize: '4cqw', lineHeight: LINE_HEIGHT, transform: 'rotate(-1deg)' }}
-              >
-                <span className="block">Streak</span>
-                <span className="block">notes</span>
-              </h1>
-
-              <div aria-hidden="true" style={{ height: LINE_HEIGHT }} />
-
-              {/* Streak Stats */}
-              <div>
-                {stats.map((stat, index) => (
+              <div className="absolute inset-0" aria-hidden="true">
+                {NOTEBOOK_LINES.map((line) => (
                   <div
-                    key={stat.label}
-                    className="flex items-baseline justify-between gap-sm"
-                    style={{ lineHeight: LINE_HEIGHT, marginBottom: LINE_HEIGHT, transform: `rotate(${STAT_ROTATIONS[index % STAT_ROTATIONS.length]}deg)` }}
-                  >
-                    <p className="font-body m-0 uppercase tracking-widest" style={{ fontSize: '2.7cqw' }}>{stat.label}</p>
-                    <p className="m-0">
-                      <span className="font-primary leading-none text-green" style={{ fontSize: '3.4cqw' }}>{stat.value}</span>{' '}
-                      <span className="font-body" style={{ fontSize: '2.5cqw' }}>{stat.unit}</span>
-                    </p>
-                  </div>
+                    key={line}
+                    className="absolute left-0 right-0"
+                    style={{
+                      top: ruledLineHeight(line),
+                      borderTop: line === 1 || line === NOTEBOOK_LINES.length
+                        ? '1px solid rgba(0, 0, 0, 0.28)'
+                        : '1px dotted rgba(0, 0, 0, 0.3)',
+                    }}
+                  />
                 ))}
               </div>
 
-              <div aria-hidden="true" style={{ height: LINE_HEIGHT }} />
+              <div className="relative">
+                <div className="relative" style={{ height: ruledLineHeight(3) }}>
+                  <h1
+                    className="font-primary absolute bottom-0 m-0 text-black"
+                    style={{ fontSize: '7cqw', lineHeight: LINE_HEIGHT, transform: 'translateY(1cqw)' }}
+                  >
+                    STREAK
+                  </h1>
+                </div>
 
-              {/* Week View */}
-              <div style={{ marginBottom: LINE_HEIGHT, transform: 'rotate(0.4deg)' }}>
-                <h3 className="font-buttons m-0 text-black" style={{ fontSize: '2.9cqw', lineHeight: LINE_HEIGHT }}>This week</h3>
-                <div className="grid grid-cols-7 gap-[2px]" style={{ lineHeight: LINE_HEIGHT }}>
-                  {weekData.map((day) => (
-                    <p key={day.date} className="font-body m-0 text-center text-dark-grey" style={{ fontSize: '2.2cqw' }}>
-                      {getDayName(day.date)}
-                    </p>
+                <BlankLines count={2} />
+
+                {/* Streak Stats */}
+                <div>
+                  {stats.map((stat, index) => (
+                    <Fragment key={stat.label}>
+                      <div
+                        className="flex items-baseline justify-between gap-sm"
+                        style={{ height: LINE_HEIGHT, lineHeight: LINE_HEIGHT, transform: 'translateY(1cqw)' }}
+                      >
+                        <p className="font-body m-0 uppercase tracking-wide" style={{ fontSize: '2.8cqw' }}>{stat.label}</p>
+                        <p className="font-body m-0 uppercase" style={{ fontSize: '2.8cqw' }}>
+                          {stat.value} {stat.unit}
+                        </p>
+                      </div>
+                      {index < stats.length - 1 && <BlankLines count={1} />}
+                    </Fragment>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-[2px]" style={{ lineHeight: LINE_HEIGHT }}>
-                  {weekData.map((day, index) => (
-                    <div key={day.date} className="flex items-center justify-center">
-                      <div
-                        className={`flex items-center justify-center ${dayClass(day)}`}
-                        style={{
-                          ...HAND_DRAWN_CIRCLE,
-                          width: '3.7cqw',
-                          height: '3.7cqw',
-                          transform: `rotate(${DAY_ROTATIONS[index % DAY_ROTATIONS.length]}deg)`,
-                        }}
-                        aria-label={`${getDayName(day.date)} ${getDayNumber(day.date)}${day.completed ? ', found' : day.saved ? ', saved' : ''}`}
-                      >
-                        <span className="font-body" style={{ fontSize: '2.2cqw' }} aria-hidden="true">
-                          {getDayNumber(day.date)}
-                        </span>
-                      </div>
+
+                <BlankLines count={3} />
+
+                {/* Week View */}
+                <h3
+                  className="font-buttons m-0 text-black"
+                  style={{ height: LINE_HEIGHT, lineHeight: LINE_HEIGHT, fontSize: '2.9cqw', transform: 'translateY(1cqw)' }}
+                >
+                  THIS WEEK
+                </h3>
+                <BlankLines count={1} />
+                <div className="grid grid-cols-7" style={{ height: ruledLineHeight(2), gap: '1cqw' }}>
+                  {weekData.map((day) => (
+                    <div
+                      key={day.date}
+                      className={`flex items-center justify-center ${dayClass(day)}`}
+                      aria-label={`${getDayName(day.date)} ${getDayNumber(day.date)}${day.completed ? ', found' : day.saved ? ', saved' : ''}`}
+                    >
+                      <span className="font-body" style={{ fontSize: '2.2cqw' }} aria-hidden="true">
+                        {getDayName(day.date)}
+                      </span>
                     </div>
                   ))}
                 </div>
-              </div>
 
-              <div aria-hidden="true" style={{ height: LINE_HEIGHT }} />
+                <BlankLines count={2} />
 
-              {/* Toggle Streak Display */}
-              <div style={{ transform: 'rotate(-0.4deg)' }}>
-                <div
-                  className="flex items-center justify-between gap-sm"
-                  style={{ lineHeight: LINE_HEIGHT }}
-                >
-                  <p id="show-streak-label" className="font-buttons m-0 min-w-0 flex-1 text-black" style={{ fontSize: '2.7cqw' }}>
-                    Show streak on home
-                  </p>
-                  <input
-                    type="checkbox"
-                    checked={showStreak}
-                    onChange={handleCheckboxChange}
-                    aria-labelledby="show-streak-label"
-                    className="h-4 w-4 flex-shrink-0 cursor-pointer accent-green"
-                  />
+                {/* Toggle Streak Display */}
+                <div style={{ height: ruledLineHeight(2) }} className="flex items-center">
+                  <label
+                    className="flex w-full cursor-pointer items-center justify-between gap-sm"
+                    style={{ transform: 'translateY(-0.7cqw)' }}
+                  >
+                    <span className="font-buttons uppercase text-black" style={{ fontSize: '2.6cqw' }}>
+                      Show streak on home page
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={showStreak}
+                      onChange={handleCheckboxChange}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="flex items-center justify-center border-2 border-black bg-[#f0eee9] text-black peer-focus-visible:ring-2 peer-focus-visible:ring-green"
+                      style={{ width: '4.7cqw', height: '4.7cqw' }}
+                    >
+                      {showStreak && (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="3.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-full w-full"
+                        >
+                          <path d="M4.5 13.2l4.6 4.4L19.8 5.4" />
+                        </svg>
+                      )}
+                    </span>
+                  </label>
                 </div>
-                <p className="font-body m-0 text-dark-grey" style={{ fontSize: '2.3cqw', lineHeight: LINE_HEIGHT }}>
-                  Hide it if it feels stressful
-                </p>
               </div>
             </div>
           </div>
