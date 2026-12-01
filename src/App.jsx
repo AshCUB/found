@@ -326,6 +326,7 @@ export default function App() {
             captures={captures}
             deskSetup={userData.data?.deskSetup}
             ownedDecor={ownedDecor}
+            onSaveDesk={userData.setDeskSetup}
             nav={[
               { label: 'streak', onClick: () => openScreen('streak') },
               { label: 'profile', onClick: () => openScreen('profile') },

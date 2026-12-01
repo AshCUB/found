@@ -17,11 +17,11 @@
   pointer-events: none;
 }
 
-/* Positioned by its center (left/top are set inline as shares of the desk). */
+/* Positioned by its center (left/top are set inline as shares of the desk), turned by --decoration-rotation. */
 .desk-scene__decoration {
   position: absolute;
   width: calc(var(--decoration-size) * 100cqmin);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) rotate(var(--decoration-rotation, 0deg));
 }
 
 .desk-scene__decoration img {

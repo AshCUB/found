@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { loadEnvelopeAssets } from './assets';
 import FindCard from './FindCard';
 import FindsPile from './FindsPile';
-import { DeskScene, preloadDesk } from '../DeskDecor';
+import { DeskScene, preloadDesk, useDeskEditor } from '../DeskDecor';
 import { normalizeDeskSetup } from '../../data/deskDecor';
 import { getUserName } from '../../auth/session';
 import { formatNumericDate } from '../../utils/date';
@@ -91,25 +91,20 @@ const ENVELOPE_PRESENTED = 'translateY(34%)';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const DECORATION_SHAKE = { rotate: ['0deg', '-6deg', '5deg', '-3deg', '2deg', '0deg'] };
-
-// A tapped decoration wiggles in place (animating `rotate`, so its centering transform is untouched).
-const shakeDecoration = (event) => {
-  if (reducedMotion()) return;
-  const element = event.currentTarget;
-  element.getAnimations().forEach((animation) => animation.cancel());
-  element.animate(DECORATION_SHAKE, { duration: 450, easing: 'ease-in-out' });
-};
-
-const renderDecoration = (placed, decoration, image, props) => (
-  <div {...props} className={`${props.className} envelope-scene__decoration`} onClick={shakeDecoration}>
-    {image}
-  </div>
-);
-
-// `nav` is the top bar's links to the other pages: [{ label, onClick }].
-export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ownedDecor, nav = [], onCapture, onViewCollection }) {
+// `nav` is the top bar's links to the other pages: [{ label, onClick }]. `onSaveDesk(setup)` saves the desk after it's
+// rearranged from the pencil button's panel.
+export default function Envelope({
+  dailyFinds = [],
+  captures = [],
+  deskSetup,
+  ownedDecor,
+  nav = [],
+  onCapture,
+  onViewCollection,
+  onSaveDesk,
+}) {
   const desk = useMemo(() => normalizeDeskSetup(deskSetup, ownedDecor), [deskSetup, ownedDecor]);
+  const editor = useDeskEditor({ desk, ownedDecor, onSave: onSaveDesk });
   const [assets, setAssets] = useState(null);
   const [userName, setUserName] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -282,7 +277,7 @@ export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ow
   const handleEnvelopeKey = (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    if (phase === 'idle') handleTap();
+    if (phase === 'idle' && !editor.editing) handleTap();
   };
 
   const find = dailyFinds.length ? dailyFinds[findIndex % dailyFinds.length] : null;
@@ -395,7 +390,7 @@ export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ow
   return (
     <div className="envelope-scene" onClick={handleSceneClick}>
       {/* The user's desk (Desk tab), with the letter resting on it. */}
-      {assets && <DeskScene setup={desk} className="envelope-scene__desk" renderDecoration={renderDecoration} />}
+      {assets && <DeskScene setup={editor.setup} className="envelope-scene__desk" renderDecoration={editor.renderDecoration} />}
       {assets && onViewCollection && (
         <div className="envelope-scene__pile">
           <FindsPile captures={captures} disabled={phase !== 'idle'} onOpen={onViewCollection} />
@@ -430,10 +425,10 @@ export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ow
             className="envelope"
             role={closed ? 'button' : undefined}
             tabIndex={closed ? 0 : undefined}
-            onClick={phase === 'idle' ? handleTap : undefined}
+            onClick={phase === 'idle' && !editor.editing ? handleTap : undefined}
             onKeyDown={closed ? handleEnvelopeKey : undefined}
             aria-label={closed ? (userName ? `Open envelope for ${userName}` : 'Open envelope') : undefined}
-            aria-disabled={closed ? phase === 'busy' : undefined}
+            aria-disabled={closed ? phase === 'busy' || editor.editing : undefined}
           >
             <div ref={shiftRef} className="envelope__layer">
               <div ref={liftRef} className="envelope__layer">
@@ -484,9 +479,10 @@ export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ow
             </p>
           ) : (
             <p className="envelope-scene__hint font-body" aria-live="polite">
-              {phase === 'idle' ? 'tap the envelope' : '\u00a0'}
+              {phase === 'idle' && !editor.editing ? 'tap the envelope' : '\u00a0'}
             </p>
           )}
+          {phase === 'idle' && editor.panel}
         </>
       )}
     </div>

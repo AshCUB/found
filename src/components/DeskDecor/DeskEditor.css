@@ -1,0 +1,274 @@
+/* Decorations on the full-screen desk (see useDeskEditor). */
+.desk-editor__decoration {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.desk-editor__decoration.is-editable {
+  cursor: grab;
+  touch-action: none;
+  transition: scale 0.15s ease;
+}
+
+.desk-editor__decoration.is-dragging {
+  cursor: grabbing;
+  scale: 1.06;
+  z-index: 1;
+}
+
+.desk-editor__decoration:focus {
+  outline: none;
+}
+
+/* Selected (tapped or focused) while editing: outlined, with the rotate handle above it. */
+.desk-editor__decoration.is-selected {
+  z-index: 1;
+  outline: 2px dashed rgba(255, 255, 255, 0.9);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.desk-editor__decoration.is-rotating {
+  cursor: grabbing;
+}
+
+/* Sits above the decoration (and turns with it), joined to it by a short line. */
+.desk-editor__rotate {
+  position: absolute;
+  left: 50%;
+  top: -46px;
+  width: 30px;
+  height: 30px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  touch-action: none;
+}
+
+.desk-editor__rotate::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 12px;
+  translate: -50% 0;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.desk-editor__rotate svg {
+  width: 16px;
+  height: 16px;
+}
+
+.is-rotating .desk-editor__rotate {
+  cursor: grabbing;
+}
+
+.desk-editor__pencil {
+  position: absolute;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  z-index: 21;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s, scale 0.2s;
+}
+
+.desk-editor__pencil:hover {
+  background: rgba(0, 0, 0, 0.55);
+  scale: 1.06;
+}
+
+.desk-editor__pencil:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.desk-editor__pencil svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Slides in from the right over the desk; the desk stays visible beside it to drop decorations on. */
+.desk-editor__panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 20;
+  width: clamp(168px, 32vw, 320px);
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-right, 0px) + 14px)
+    calc(env(safe-area-inset-bottom, 0px) + 72px) 14px;
+  background: #fff9eb;
+  color: #111;
+  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.3);
+  transform: translateX(105%);
+  transition: transform 0.3s ease, background 0.2s;
+}
+
+.desk-editor__panel.is-open {
+  transform: none;
+}
+
+/* A placed decoration dragged over the panel will be taken off the desk when dropped. */
+.desk-editor__panel.is-drop-target {
+  background: #e8dec8;
+}
+
+.desk-editor__panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.desk-editor__panel-header h2 {
+  margin: 0;
+  font-size: clamp(18px, 2.4vw, 24px);
+  line-height: 1.1;
+}
+
+.desk-editor__close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #111;
+  cursor: pointer;
+}
+
+.desk-editor__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.desk-editor__count {
+  margin: 6px 0 12px;
+  font-size: 12px;
+  color: #555;
+}
+
+.desk-editor__list {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+.desk-editor__empty {
+  font-size: 12px;
+  color: #555;
+}
+
+.desk-editor__category + .desk-editor__category {
+  margin-top: 16px;
+}
+
+.desk-editor__category h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.desk-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+
+.desk-editor__item {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.05);
+  cursor: grab;
+  /* Vertical swipes scroll the panel; sideways drags pull the decoration out onto the desk. */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.desk-editor__item:hover,
+.desk-editor__item:focus-visible {
+  border-color: #111;
+  outline: none;
+}
+
+.desk-editor__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Already on the desk: marked with a check, and tapping it takes it off. */
+.desk-editor__item.is-placed {
+  border-color: #5e7333;
+}
+
+.desk-editor__item.is-placed::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #5e7333 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E") center / 10px no-repeat;
+}
+
+.desk-editor__item.is-placed img {
+  opacity: 0.55;
+}
+
+/* The desk is full, so it can't be added until another is taken off. */
+.desk-editor__item.is-unavailable {
+  cursor: not-allowed;
+}
+
+.desk-editor__item.is-unavailable img {
+  opacity: 0.35;
+}
+
+/* The decoration following the pointer while it's dragged out of the panel. */
+.desk-editor__ghost {
+  position: fixed;
+  z-index: 30;
+  transform: translate(-50%, -50%) scale(1.06);
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-editor__panel {
+    transition: none;
+  }
+}

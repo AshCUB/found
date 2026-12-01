@@ -248,12 +248,6 @@
   }
 }
 
-/* Decorations on the desk give a little shake when tapped (see shakeDecoration in Envelope.jsx). */
-.envelope-scene__decoration {
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
 .envelope[aria-disabled='true'] {
   cursor: default;
 }

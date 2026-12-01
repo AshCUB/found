@@ -53,9 +53,13 @@ export const isDecorationOwned = (decoration, ownedIds = []) => decoration.price
 
 const clamp01 = (value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5);
 
+// An angle in degrees, kept within 0-360 (0 for desks saved before decorations could be turned).
+export const normalizeRotation = (value) => (Number.isFinite(value) ? ((value % 360) + 360) % 360 : 0);
+
 // Turns a saved desk (or null for a new user) into one that's safe to show: unknown materials fall back to the default,
 // decorations no longer in the catalog, not owned (see isDecorationOwned) or repeated are dropped, positions are kept
-// on the desk, and at most MAX_DECORATIONS are kept. Shape: { materialId, decorations: [{ id, x, y }] }.
+// on the desk, and at most MAX_DECORATIONS are kept. Shape: { materialId, decorations: [{ id, x, y, r }] }, where r is
+// how far the decoration is turned clockwise, in degrees.
 export function normalizeDeskSetup(saved, ownedIds = []) {
   const materialId = findDeskMaterial(saved?.materialId) ? saved.materialId : DEFAULT_MATERIAL_ID;
   const seen = new Set();
@@ -66,7 +70,7 @@ export function normalizeDeskSetup(saved, ownedIds = []) {
   const decorations = (Array.isArray(saved?.decorations) ? saved.decorations : [])
     .filter((placed) => placed && owned(placed.id) && !seen.has(placed.id) && seen.add(placed.id))
     .slice(0, MAX_DECORATIONS)
-    .map(({ id, x, y }) => ({ id, x: clamp01(x), y: clamp01(y) }));
+    .map(({ id, x, y, r }) => ({ id, x: clamp01(x), y: clamp01(y), r: normalizeRotation(r) }));
   return { materialId, decorations };
 }
 

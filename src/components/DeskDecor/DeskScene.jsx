@@ -40,7 +40,12 @@ export default function DeskScene({ setup, className = '', deskRef, renderDecora
         if (!decoration || brokenImages.has(decoration.image)) return null;
         const props = {
           className: 'desk-scene__decoration',
-          style: { left: `${placed.x * 100}%`, top: `${placed.y * 100}%`, '--decoration-size': decorationSize(decoration) },
+          style: {
+            left: `${placed.x * 100}%`,
+            top: `${placed.y * 100}%`,
+            '--decoration-size': decorationSize(decoration),
+            '--decoration-rotation': `${placed.r ?? 0}deg`,
+          },
         };
         const image = (
           <img src={decoration.image} alt="" draggable="false" onError={() => markBroken(decoration.image)} />
