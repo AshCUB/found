@@ -236,6 +236,24 @@
   cursor: pointer;
 }
 
+/* A subtle lift on hover. On the inner layer (not .envelope, whose translate(-50%, -50%) would make it grow from a
+   corner), so it grows from its center. */
+.envelope > .envelope__layer {
+  transition: scale 0.2s ease;
+}
+
+@media (hover: hover) {
+  .envelope[role='button']:not([aria-disabled='true']):hover > .envelope__layer {
+    scale: 1.01;
+  }
+}
+
+/* Decorations on the desk give a little shake when tapped (see shakeDecoration in Envelope.jsx). */
+.envelope-scene__decoration {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .envelope[aria-disabled='true'] {
   cursor: default;
 }

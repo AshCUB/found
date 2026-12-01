@@ -91,6 +91,22 @@ const ENVELOPE_PRESENTED = 'translateY(34%)';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const DECORATION_SHAKE = { rotate: ['0deg', '-6deg', '5deg', '-3deg', '2deg', '0deg'] };
+
+// A tapped decoration wiggles in place (animating `rotate`, so its centering transform is untouched).
+const shakeDecoration = (event) => {
+  if (reducedMotion()) return;
+  const element = event.currentTarget;
+  element.getAnimations().forEach((animation) => animation.cancel());
+  element.animate(DECORATION_SHAKE, { duration: 450, easing: 'ease-in-out' });
+};
+
+const renderDecoration = (placed, decoration, image, props) => (
+  <div {...props} className={`${props.className} envelope-scene__decoration`} onClick={shakeDecoration}>
+    {image}
+  </div>
+);
+
 // `nav` is the top bar's links to the other pages: [{ label, onClick }].
 export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ownedDecor, nav = [], onCapture, onViewCollection }) {
   const desk = useMemo(() => normalizeDeskSetup(deskSetup, ownedDecor), [deskSetup, ownedDecor]);
@@ -379,7 +395,7 @@ export default function Envelope({ dailyFinds = [], captures = [], deskSetup, ow
   return (
     <div className="envelope-scene" onClick={handleSceneClick}>
       {/* The user's desk (Desk tab), with the letter resting on it. */}
-      {assets && <DeskScene setup={desk} className="envelope-scene__desk" />}
+      {assets && <DeskScene setup={desk} className="envelope-scene__desk" renderDecoration={renderDecoration} />}
       {assets && onViewCollection && (
         <div className="envelope-scene__pile">
           <FindsPile captures={captures} disabled={phase !== 'idle'} onOpen={onViewCollection} />

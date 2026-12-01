@@ -1,0 +1,85 @@
+.decor-shop {
+  --crate-border: clamp(14px, 2.6vh, 26px);
+  --crate-padding: clamp(8px, 1.6vh, 16px);
+  --shop-padding: clamp(16px, 4vh, 40px);
+  --tile-gap: clamp(8px, 1.6vh, 16px);
+  height: 100svh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background-size: cover;
+  background-position: center;
+  overscroll-behavior-x: contain;
+}
+
+.decor-shop__row {
+  display: flex;
+  gap: clamp(20px, 4vw, 56px);
+  width: max-content;
+  height: 100%;
+  margin: 0 auto;
+  padding: var(--shop-padding);
+}
+
+/* Each section's crate. Border-image keeps the frame edges intact while the wooden center stretches to fit. */
+.decor-shop__crate {
+  flex: none;
+  height: 100%;
+  border: var(--crate-border) solid transparent;
+  border-image-slice: 42 38 fill;
+  border-image-repeat: stretch;
+  padding: var(--crate-padding);
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.35));
+}
+
+.decor-shop__grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--tile-size);
+  gap: var(--tile-gap);
+  height: 100%;
+  align-content: space-evenly;
+}
+
+.decor-shop__item {
+  width: var(--tile-size);
+  height: var(--tile-size);
+  transition: transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.decor-shop__item:hover,
+.decor-shop__item:focus-visible {
+  transform: scale(1.06);
+}
+
+.decor-shop__item:focus {
+  outline: none;
+}
+
+.decor-shop__item:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.decor-shop__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+
+.decor-shop__back {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.4);
+}

@@ -7,7 +7,7 @@ import ListPage from './components/ListPage';
 import Collection from './components/Collection';
 import Streak from './components/Streak';
 import Envelope from './components/Envelope';
-import DeskDecor from './components/DeskDecor';
+import { DecorShop } from './components/DeskDecor';
 import Profile from './components/Profile';
 import IntroVideo, { shouldShowIntroVideo } from './components/IntroVideo';
 import LoggedOutHome, { replayReveal } from './components/LoggedOutHome';
@@ -414,11 +414,9 @@ export default function App() {
 
       case 'desk':
         return (
-          <DeskDecor
-            deskSetup={userData.data?.deskSetup}
+          <DecorShop
             ownedDecor={ownedDecor}
             points={userData.data?.points}
-            onSave={userData.setDeskSetup}
             onPurchase={userData.purchaseDecor}
             onClose={closeScreen}
           />
