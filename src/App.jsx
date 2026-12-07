@@ -9,6 +9,8 @@ import Envelope from './components/Envelope';
 import { DecorShop, DeskStrip } from './components/DeskDecor';
 import Profile from './components/Profile';
 import PageBoard from './components/PageBoard';
+import HowTo, { hasSeenHowTo, markHowToSeen } from './components/HowTo/HowTo';
+import { normalizeDeskSetup } from './data/deskDecor';
 import IntroVideo, { shouldShowIntroVideo } from './components/IntroVideo';
 import LoggedOutHome, { replayReveal } from './components/LoggedOutHome';
 import SignUp from './components/SignUp';
@@ -144,6 +146,16 @@ export default function App() {
   const settings = { showStreak: userData.data?.showStreak ?? true };
   const { logAppOpen, logDailyFindCompleted } = useEventLogs();
   const dataLoaded = !!userData.data;
+
+  // The how-to guide opens by itself the first time the user reaches home (on this device), and from the menu.
+  const [howToOpen, setHowToOpen] = useState(false);
+  useEffect(() => {
+    if (userId && dataLoaded && !hasSeenHowTo(userId)) setHowToOpen(true);
+  }, [userId, dataLoaded]);
+  const closeHowTo = () => {
+    markHowToSeen(userId);
+    setHowToOpen(false);
+  };
 
   // Daily finds state
   const [dailyFinds, setDailyFinds] = useState([]);
@@ -355,33 +367,39 @@ export default function App() {
       // The envelope on the user's desk is the home page; its top bar links to the other pages.
       case 'home':
         return (
-          <PageBoard
-            pages={homePages}
-            background={(board) => (
-              <DeskStrip
-                deskSetup={userData.data?.deskSetup}
-                ownedDecor={ownedDecor}
-                onSave={userData.setDeskSetup}
-                board={board}
-              />
+          <>
+            <PageBoard
+              pages={homePages}
+              background={(board) => (
+                <DeskStrip
+                  deskSetup={userData.data?.deskSetup}
+                  ownedDecor={ownedDecor}
+                  onSave={userData.setDeskSetup}
+                  board={board}
+                />
+              )}
+              home={({ setNavigable, goTo, editing }) => (
+                <Envelope
+                  dailyFinds={todaysDailyFinds}
+                  captures={captures}
+                  editing={editing}
+                  nav={[
+                    { label: 'streak', onClick: () => goTo('left') },
+                    { label: 'profile', onClick: () => goTo('right') },
+                    { label: 'lists', onClick: () => (subscribedLists.length || captures.length ? showLists(goTo) : openListPicker()) },
+                    { label: 'shop', onClick: () => goTo('down') },
+                    { label: 'how to', onClick: () => setHowToOpen(true) },
+                  ]}
+                  onCapture={handleCapture}
+                  onViewFinds={() => showLists(goTo, latestCapture?.listId)}
+                  onNavigableChange={setNavigable}
+                />
+              )}
+            />
+            {howToOpen && !showIntroVideo && (
+              <HowTo note={normalizeDeskSetup(userData.data?.deskSetup, ownedDecor).note} onClose={closeHowTo} />
             )}
-            home={({ setNavigable, goTo, editing }) => (
-              <Envelope
-                dailyFinds={todaysDailyFinds}
-                captures={captures}
-                editing={editing}
-                nav={[
-                  { label: 'streak', onClick: () => goTo('left') },
-                  { label: 'profile', onClick: () => goTo('right') },
-                  { label: 'lists', onClick: () => (subscribedLists.length || captures.length ? showLists(goTo) : openListPicker()) },
-                  { label: 'shop', onClick: () => goTo('down') },
-                ]}
-                onCapture={handleCapture}
-                onViewFinds={() => showLists(goTo, latestCapture?.listId)}
-                onNavigableChange={setNavigable}
-              />
-            )}
-          />
+          </>
         );
 
       case 'dailyFind':
