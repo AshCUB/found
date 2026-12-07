@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  HOME_SPAN,
   MAX_DECORATIONS,
   STICKY_NOTE_ID,
   decorationSize,
@@ -9,6 +10,7 @@ import {
   normalizeRotation,
 } from '../../data/deskDecor';
 import { STICKY_NOTE_COLORS, availableOutfits, stickyNoteImage } from '../../data/romer';
+import { deskLeft } from './DeskScene';
 import { envelopeArea, halfSizeOf, placeOnDesk } from './placement';
 import './DeskEditor.css';
 
@@ -37,13 +39,18 @@ const shake = (element) => {
   target.animate({ rotate: ['0deg', '-3deg', '2.5deg', '-1.5deg', '1deg', '0deg'] }, { duration: 600, easing: 'ease-in-out' });
 };
 
-// Arranging the full-screen desk behind the envelope. While editing, a side panel lists the decorations the user owns
-// by category: drag one onto the desk (or tap it) to place it, drag placed ones around, and drag one back onto the
-// panel (or tap it there) to take it off. Tapping a placed one selects it, showing a handle to turn it by.
+const screenToDesk = (clientX, clientY) => ({ x: clientX / window.innerWidth, y: clientY / window.innerHeight });
+
+// Arranging the desk behind the envelope and the pages beside it. While editing, a side panel lists the decorations
+// the user owns by category: drag one onto the desk (or tap it) to place it, drag placed ones around, and drag one
+// back onto the panel (or tap it there) to take it off. Tapping a placed one selects it, showing a handle to turn it by.
 // Every change is saved right away; if saving fails the desk goes back.
-// `desk` must be normalized (see normalizeDeskSetup). Returns the desk to show, a `renderDecoration` for DeskScene,
-// and the panel to render over the scene.
-export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
+// `desk` must be normalized (see normalizeDeskSetup). `span` is the desk's [left, right] edge in screens from home's
+// left edge, `toDesk(clientX, clientY)` turns a point on screen into a desk position and `cameraX()` is how many
+// screens from home the screen currently shows. Decorations are kept off the envelope and anything on screen marked
+// `data-desk-blocker` (the pages' paper); Romer's note stays on home. Returns the desk to show, a `renderDecoration`
+// for DeskScene, and the panel to render over the scene.
+export default function useDeskEditor({ desk, ownedDecor = [], onSave, span = [0, 1], toDesk = screenToDesk, cameraX = () => 0 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [dropTarget, setDropTarget] = useState(false);
@@ -72,12 +79,29 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
     );
   };
 
-  const addAt = (decoration, position) => {
-    if (placedIds.has(decoration.id) || full) return;
+  // The areas decorations stay off, in desk positions: the envelope on home and any paper marked on screen.
+  const blockers = () => [
+    envelopeArea(viewport()),
+    ...[...document.querySelectorAll('[data-desk-blocker]')].map((element) => {
+      const box = element.getBoundingClientRect();
+      const topLeft = toDesk(box.left, box.top);
+      const bottomRight = toDesk(box.right, box.bottom);
+      return { left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
+    }),
+  ];
+
+  const place = (id, position, half, fallback) =>
+    placeOnDesk(position, half, blockers(), fallback, id === STICKY_NOTE_ID ? HOME_SPAN : span);
+
+  const halfOf = (decoration) => {
     const screen = viewport();
     const side = decorationSize(decoration) * Math.min(screen.width, screen.height);
-    const half = { x: side / 2 / screen.width, y: side / 2 / screen.height };
-    const spot = placeOnDesk(position ?? nextPlacementSpot(setup.decorations), half, envelopeArea(screen));
+    return { x: side / 2 / screen.width, y: side / 2 / screen.height };
+  };
+
+  const addAt = (decoration, position) => {
+    if (placedIds.has(decoration.id) || full) return;
+    const spot = place(decoration.id, position ?? nextPlacementSpot(setup.decorations, cameraX()), halfOf(decoration));
     save({ ...setup, decorations: [...setup.decorations, { id: decoration.id, ...spot, r: 0 }] });
   };
 
@@ -203,14 +227,13 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
 
     setDropTarget(overPanel && drag.id !== STICKY_NOTE_ID);
     drag.element.classList.add('is-dragging');
-    const screen = viewport();
-    drag.position = placeOnDesk(
-      { x: (event.clientX - drag.grabX) / screen.width, y: (event.clientY - drag.grabY) / screen.height },
-      halfSizeOf(drag.element, screen),
-      envelopeArea(screen),
+    drag.position = place(
+      drag.id,
+      toDesk(event.clientX - drag.grabX, event.clientY - drag.grabY),
+      halfSizeOf(drag.element, viewport()),
       drag.position
     );
-    drag.element.style.left = `${drag.position.x * 100}%`;
+    drag.element.style.left = deskLeft(drag.position.x, span);
     drag.element.style.top = `${drag.position.y * 100}%`;
   };
 
@@ -234,12 +257,10 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
       if (!drag.moved && !cancelled) {
         placedIds.has(drag.decoration.id) ? remove(drag.decoration.id) : addAt(drag.decoration);
       } else if (drag.moved && !cancelled && !overPanel) {
-        const screen = viewport();
-        const position = { x: event.clientX / screen.width, y: event.clientY / screen.height };
+        const position = toDesk(event.clientX, event.clientY);
         // Dragging out one that's already on the desk moves it (handy when it's hidden behind the panel).
         if (placedIds.has(drag.decoration.id)) {
-          const side = decorationSize(drag.decoration) * Math.min(screen.width, screen.height);
-          update(drag.decoration.id, placeOnDesk(position, { x: side / 2 / screen.width, y: side / 2 / screen.height }, envelopeArea(screen)));
+          update(drag.decoration.id, place(drag.decoration.id, position, halfOf(drag.decoration)));
         } else addAt(drag.decoration, position);
       }
       return;
@@ -250,9 +271,9 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
     if (!drag.moved) shake(drag.element);
     else if (cancelled) {
       // Back to where it was saved.
-      const placed = setup.decorations.find((item) => item.id === drag.id);
+      const placed = drag.id === STICKY_NOTE_ID ? setup.note : setup.decorations.find((item) => item.id === drag.id);
       if (placed) {
-        drag.element.style.left = `${placed.x * 100}%`;
+        drag.element.style.left = deskLeft(placed.x, span);
         drag.element.style.top = `${placed.y * 100}%`;
       }
     } else if (overPanel && drag.id !== STICKY_NOTE_ID) remove(drag.id);
@@ -432,5 +453,5 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
     </>
   );
 
-  return { setup, editing, renderDecoration, panel };
+  return { setup, editing, close: () => setEditing(false), renderDecoration, panel };
 }

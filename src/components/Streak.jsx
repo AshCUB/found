@@ -1,7 +1,5 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment } from 'react';
 import { fromDateKey } from '../utils/date';
-import { normalizeDeskSetup } from '../data/deskDecor';
-import { DeskScene } from './DeskDecor';
 
 const LINE_SPACING = 4;
 const ruledLineHeight = (count = 1) => `${(count * LINE_SPACING).toFixed(3)}cqw`;
@@ -12,19 +10,17 @@ function BlankLines({ count }) {
   return <div aria-hidden="true" style={{ height: ruledLineHeight(count) }} />;
 }
 
+// The streak notebook, lying on the user's desk: the page is see-through, over the desk that runs under the home row
+// of pages (see DeskStrip), and only the notebook takes presses.
 export default function Streak({
   streakData,
   totalFinds,
   showStreak,
   onToggleStreak,
-  onClose,
-  deskSetup,
-  ownedDecor,
 }) {
   // The setting updates right away and is rolled back by the app if saving fails.
   const handleCheckboxChange = (event) => onToggleStreak(event.target.checked);
 
-  const desk = useMemo(() => normalizeDeskSetup(deskSetup, ownedDecor), [deskSetup, ownedDecor]);
   const weekData = streakData.weekData || [];
 
   const getDayName = (dateStr) => {
@@ -49,27 +45,13 @@ export default function Streak({
   ];
 
   return (
-    <div className="relative min-h-screen overflow-hidden animate-fade-in pb-lg">
-      <div className="absolute inset-0">
-        <DeskScene setup={desk} className="h-full w-full" />
-      </div>
-      <div className="absolute inset-0 bg-black/10 pointer-events-none" />
-
+    <div className="pointer-events-none relative min-h-screen overflow-hidden pb-lg">
       <div className="relative z-10 flex min-h-screen flex-col items-center px-lg py-lg">
-        {/* Header */}
-        <div className="w-full max-w-xl">
-          <button
-            onClick={onClose}
-            className="font-buttons text-sm text-white hover:opacity-75 transition-opacity mb-lg drop-shadow-md"
-          >
-            ← Back
-          </button>
-        </div>
-
         <div className="flex w-full flex-1 items-center justify-center">
           <div
-            className="relative w-full"
+            className="pointer-events-auto relative w-full"
             style={{ aspectRatio: '900 / 1129', maxWidth: '560px', containerType: 'inline-size' }}
+            data-desk-blocker
           >
             <img
               src="images/blank-notebook.webp"

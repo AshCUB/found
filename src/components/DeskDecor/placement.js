@@ -8,26 +8,29 @@ export function envelopeArea({ width, height }) {
 }
 
 // Keeps a decoration's center far enough from the desk's edges that the whole decoration stays on the desk, and
-// outside the letter's area. `half` is half the decoration's size as shares of the desk ({ x, y }). If it's inside
-// the letter, it's pushed out to the nearest side it fits on; if it fits on none, it goes to `fallback`.
-export function placeOnDesk(position, half, envelope, fallback) {
-  const clampAxis = (value, h) => (h >= 0.5 ? 0.5 : Math.min(1 - h, Math.max(h, value)));
-  const clamp = ({ x, y }) => ({ x: clampAxis(x, half.x), y: clampAxis(y, half.y) });
-  const blocked = {
-    left: envelope.left - half.x,
-    right: envelope.left + envelope.width + half.x,
-    top: envelope.top - half.y,
-    bottom: envelope.top + envelope.height + half.y,
-  };
-  const overlaps = ({ x, y }) => x > blocked.left && x < blocked.right && y > blocked.top && y < blocked.bottom;
+// outside the blocked areas (the letter, the pages' paper). `half` is half the decoration's size as shares of a screen
+// ({ x, y }); `blockers` is an area or a list of them ({ left, top, width, height }); `bounds` is the desk's
+// [left, right] edge in screens (the desk can be wider than one screen). If it's inside a blocked area, it's pushed
+// out to the nearest side it fits on; if it fits on none, it goes to `fallback`.
+export function placeOnDesk(position, half, blockers, fallback, [minX, maxX] = [0, 1]) {
+  const clampAxis = (value, h, lo, hi) => (h * 2 >= hi - lo ? (lo + hi) / 2 : Math.min(hi - h, Math.max(lo + h, value)));
+  const clamp = ({ x, y }) => ({ x: clampAxis(x, half.x, minX, maxX), y: clampAxis(y, half.y, 0, 1) });
+  const blocked = (Array.isArray(blockers) ? blockers : [blockers]).map((area) => ({
+    left: area.left - half.x,
+    right: area.left + area.width + half.x,
+    top: area.top - half.y,
+    bottom: area.top + area.height + half.y,
+  }));
+  const overlaps = ({ x, y }) => blocked.some((b) => x > b.left && x < b.right && y > b.top && y < b.bottom);
   const clamped = clamp(position);
   if (!overlaps(clamped)) return clamped;
-  const candidates = [
-    { ...clamped, x: blocked.left },
-    { ...clamped, x: blocked.right },
-    { ...clamped, y: blocked.top },
-    { ...clamped, y: blocked.bottom },
-  ]
+  const candidates = blocked
+    .flatMap((b) => [
+      { ...clamped, x: b.left },
+      { ...clamped, x: b.right },
+      { ...clamped, y: b.top },
+      { ...clamped, y: b.bottom },
+    ])
     .map(clamp)
     .filter((spot) => !overlaps(spot));
   const distance = (spot) => Math.hypot(spot.x - clamped.x, spot.y - clamped.y);

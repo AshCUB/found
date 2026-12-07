@@ -51,7 +51,6 @@ export default function ListPage({
   onUpdateNote,
   onDelete,
   onAddList,
-  onClose,
 }) {
   // Lists the user has found things on stay here after they're removed, so every find can still be seen.
   const listIds = [
@@ -80,13 +79,7 @@ export default function ListPage({
 
   if (!selectedListId) {
     return (
-      <div className="min-h-screen p-lg animate-fade-in text-center" style={CORK_BOARD_BACKGROUND}>
-        <button
-          onClick={onClose}
-          className="font-buttons text-sm text-dark-grey hover:text-green transition-colors mb-lg"
-        >
-          ← Back
-        </button>
+      <div className="min-h-screen p-lg text-center" style={CORK_BOARD_BACKGROUND}>
         <div className="bg-white p-lg rounded-lg text-center shadow-sm max-w-md mx-auto">
           <p className="font-body text-sm text-dark-grey mb-md">
             No lists yet. Add one to start finding.
@@ -113,16 +106,9 @@ export default function ListPage({
   };
 
   return (
-    <div className="min-h-screen animate-fade-in pb-3xl" style={CORK_BOARD_BACKGROUND}>
+    <div className="min-h-screen pb-3xl" style={CORK_BOARD_BACKGROUND}>
       {/* Header */}
       <div className="p-lg pb-md max-w-7xl mx-auto text-center">
-        <button
-          onClick={onClose}
-          className="font-buttons text-sm text-dark-grey hover:text-green transition-colors mb-lg"
-        >
-          ← Back
-        </button>
-
         {/* List Selector */}
         {(listIds.length > 1 || canAddList) && (
           <div className="flex flex-wrap justify-center gap-xs pb-md">

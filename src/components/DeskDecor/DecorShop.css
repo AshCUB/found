@@ -6,6 +6,8 @@
   height: 100svh;
   overflow-x: auto;
   overflow-y: hidden;
+  /* Still scrolls sideways (wheel, trackpad, finger), just without a scrollbar over the grass. */
+  scrollbar-width: none;
   background-size: cover;
   background-position: center;
   overscroll-behavior-x: contain;
@@ -69,17 +71,12 @@
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
 }
 
-.decor-shop__back {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 10;
-  width: 40px;
-  height: 40px;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.4);
+.decor-shop::-webkit-scrollbar {
+  display: none;
+}
+
+/* On the home page's board (see PageBoard), a finger keeps scrolling the crates sideways, while dragging down slides
+   back home. */
+.page-board .decor-shop {
+  touch-action: pan-x;
 }

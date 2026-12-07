@@ -22,7 +22,7 @@ function useViewportHeight() {
 
 // The decoration shop: one crate per category on the grass, scrolling sideways. Only decorations the user doesn't
 // own yet are shown, so bought ones disappear from their crate.
-export default function DecorShop({ ownedDecor = [], points, onPurchase, onClose }) {
+export default function DecorShop({ ownedDecor = [], points, onPurchase }) {
   const [confirming, setConfirming] = useState(null);
   const [purchase, setPurchase] = useState({ buying: false, error: null });
   const viewportHeight = useViewportHeight();
@@ -65,15 +65,9 @@ export default function DecorShop({ ownedDecor = [], points, onPurchase, onClose
 
   return (
     <div
-      className="decor-shop animate-fade-in"
-      style={{ backgroundImage: `url(${BASE}images/grass-background.jpg)`, '--tile-size': `${tileSize}px` }}
+      className="decor-shop"
+      style={{ backgroundImage: `url(${BASE}images/grass-background.webp)`, '--tile-size': `${tileSize}px` }}
     >
-      <button type="button" onClick={onClose} className="decor-shop__back" aria-label="Back">
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-      </button>
-
       <div className="decor-shop__row">
         {crates.map(({ category, items }) => {
           const columns = Math.ceil(items.length / rowsThatFit);

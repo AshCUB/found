@@ -23,21 +23,26 @@ export function preloadDesk({ materialId, decorations, note }) {
   return Promise.allSettled(srcs.filter(Boolean).map(loadImage));
 }
 
-// A desk: the material photo filling the box, with decorations placed on it. Positions are shares of the box's size,
-// and decorations are sized relative to its shorter side, so the same desk looks the same in any box (the Desk tab's
-// preview and the full-screen backdrop behind the envelope).
+// Where a desk position (x in screens from home's left edge) sits across a desk box spanning `span` screens.
+export const deskLeft = (x, [start, end]) => `${((x - start) / (end - start)) * 100}%`;
+
+// A desk: the material photo filling the box, with decorations placed on it. The box spans `span` screens ([from, to]
+// in screens from home's left edge; one screen by default): each screen gets the photo, mirrored on every other
+// screen so they join without a seam. Decorations are sized relative to a screen's shorter side, so the same desk
+// looks the same in any box (the Desk tab's preview and the desk running under the home page and the pages beside it).
 // `setup` must be normalized (see normalizeDeskSetup). `renderDecoration(placed, decoration, image, props)` can wrap
 // each decoration (e.g. to make it draggable); it must spread `props` (position and size) onto its outer element.
-export default function DeskScene({ setup, className = '', deskRef, renderDecoration, children, ...props }) {
+export default function DeskScene({ setup, span = [0, 1], className = '', style, deskRef, renderDecoration, children, ...props }) {
   const [brokenImages, setBrokenImages] = useState(() => new Set());
   const markBroken = (src) => setBrokenImages((broken) => new Set(broken).add(src));
   const material = findDeskMaterial(setup.materialId);
   const { note } = setup;
+  const screens = Array.from({ length: span[1] - span[0] }, (_, i) => span[0] + i);
 
   const placedProps = (placed, size) => ({
     className: 'desk-scene__decoration',
     style: {
-      left: `${placed.x * 100}%`,
+      left: deskLeft(placed.x, span),
       top: `${placed.y * 100}%`,
       '--decoration-size': size,
       '--decoration-rotation': `${placed.r ?? 0}deg`,
@@ -48,16 +53,20 @@ export default function DeskScene({ setup, className = '', deskRef, renderDecora
     renderDecoration ? renderDecoration(placed, decoration, image, props) : <div {...props}>{image}</div>;
 
   return (
-    <div ref={deskRef} className={`desk-scene ${className}`} {...props}>
-      {material && !brokenImages.has(material.image) && (
-        <img
-          className="desk-scene__material"
-          src={material.image}
-          alt=""
-          draggable="false"
-          onError={() => markBroken(material.image)}
-        />
-      )}
+    <div ref={deskRef} className={`desk-scene ${className}`} style={{ ...style, '--desk-span': screens.length }} {...props}>
+      {material &&
+        !brokenImages.has(material.image) &&
+        screens.map((screen) => (
+          <img
+            key={screen}
+            className={`desk-scene__material${screen % 2 ? ' is-mirrored' : ''}`}
+            style={{ left: deskLeft(screen, span), width: `${100 / screens.length}%` }}
+            src={material.image}
+            alt=""
+            draggable="false"
+            onError={() => markBroken(material.image)}
+          />
+        ))}
       {note &&
         renderPlaced(
           { ...note, id: STICKY_NOTE_ID },

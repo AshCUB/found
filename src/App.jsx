@@ -6,8 +6,9 @@ import Capture from './components/Capture';
 import ListPage from './components/ListPage';
 import Streak from './components/Streak';
 import Envelope from './components/Envelope';
-import { DecorShop } from './components/DeskDecor';
+import { DecorShop, DeskStrip } from './components/DeskDecor';
 import Profile from './components/Profile';
+import PageBoard from './components/PageBoard';
 import IntroVideo, { shouldShowIntroVideo } from './components/IntroVideo';
 import LoggedOutHome, { replayReveal } from './components/LoggedOutHome';
 import SignUp from './components/SignUp';
@@ -22,7 +23,7 @@ import { getAllDailyFinds, getAlternativeItem, storeDailyFinds, loadDailyFinds, 
 import { focusLists, isListVisible } from './data/focusLists';
 
 // Full-page screens open scrolled to the top; dailyFind and capture are overlays on top of home.
-const PAGE_SCREENS = ['intro', 'listPage', 'streak', 'desk', 'profile'];
+const PAGE_SCREENS = ['intro'];
 
 const SIGNED_OUT_ONLY_ROUTES = ['/sign-in', '/create-account'];
 const GET_STARTED_ROUTE = '/get-started';
@@ -74,7 +75,8 @@ export default function App() {
   // Screen state
   const [currentScreen, setCurrentScreen] = useState('home');
   const [dailyFindIndex, setDailyFindIndex] = useState(0);
-  const [listPageListId, setListPageListId] = useState(null);
+  // The list the lists page above home opens on (the first selected list unless the photo pile picked one).
+  const [boardListId, setBoardListId] = useState(null);
   const [showIntroVideo, setShowIntroVideo] = useState(shouldShowIntroVideo);
   const [introLeaving, setIntroLeaving] = useState(false);
   const route = useRoute();
@@ -259,11 +261,6 @@ export default function App() {
     openScreen('capture');
   };
 
-  const handleViewList = (listId) => {
-    setListPageListId(listId);
-    openScreen('listPage');
-  };
-
   // Throws if the find couldn't be saved, so the capture screen can show the error and let the user retry.
   const handleSaveCapture = async (dailyFind, photo, note, foundWithoutPhoto) => {
     await userData.addLog({ listId: dailyFind.listId, itemId: dailyFind.item.id, photo, note, foundWithoutPhoto });
@@ -305,6 +302,50 @@ export default function App() {
     });
   };
 
+  // The pages lying around the home desk, reached by dragging it (see PageBoard): drag left for the profile, right for
+  // the streak, down for the lists (above) and up for the shop (below). There are no back buttons: dragging (or the
+  // browser's back button) returns home.
+  const homePages = {
+    right: {
+      render: () => <Profile totalFinds={captures.length} points={userData.data?.points} onSignOut={handleSignOut} />,
+    },
+    left: {
+      render: () => (
+        <Streak
+          streakData={{ ...streakData, weekData: getWeekData() }}
+          totalFinds={captures.length}
+          showStreak={settings.showStreak}
+          onToggleStreak={handleToggleStreak}
+        />
+      ),
+    },
+    up: {
+      render: () => (
+        <ListPage
+          subscribedListIds={subscribedLists}
+          initialListId={boardListId ?? subscribedLists[0]}
+          captures={captures}
+          onCaptureItem={handleCaptureItem}
+          onUpdateNote={userData.updateLogNote}
+          onDelete={userData.deleteLog}
+          onAddList={openListPicker}
+        />
+      ),
+      scroll: 'y',
+    },
+    down: {
+      render: () => <DecorShop ownedDecor={ownedDecor} points={userData.data?.points} onPurchase={userData.purchaseDecor} />,
+      scroll: 'x',
+      scroller: '.decor-shop',
+    },
+  };
+
+  // Opens the lists page above home, on `listId` (or the first selected list).
+  const showLists = (goTo, listId = null) => {
+    setBoardListId(listId);
+    goTo('up');
+  };
+
   // Render current screen
   const renderScreen = () => {
     switch (currentScreen) {
@@ -314,33 +355,35 @@ export default function App() {
       // The envelope on the user's desk is the home page; its top bar links to the other pages.
       case 'home':
         return (
-          <Envelope
-            dailyFinds={todaysDailyFinds}
-            captures={captures}
-            deskSetup={userData.data?.deskSetup}
-            ownedDecor={ownedDecor}
-            onSaveDesk={userData.setDeskSetup}
-            nav={[
-              { label: 'streak', onClick: () => openScreen('streak') },
-              { label: 'profile', onClick: () => openScreen('profile') },
-              { label: 'lists', onClick: () => (subscribedLists.length || captures.length ? handleViewList(subscribedLists[0]) : openListPicker()) },
-              { label: 'desk decor', onClick: () => openScreen('desk') },
-            ]}
-            onCapture={handleCapture}
-            onViewFinds={() => handleViewList(latestCapture?.listId)}
+          <PageBoard
+            pages={homePages}
+            background={(board) => (
+              <DeskStrip
+                deskSetup={userData.data?.deskSetup}
+                ownedDecor={ownedDecor}
+                onSave={userData.setDeskSetup}
+                board={board}
+              />
+            )}
+            home={({ setNavigable, goTo, editing }) => (
+              <Envelope
+                dailyFinds={todaysDailyFinds}
+                captures={captures}
+                editing={editing}
+                nav={[
+                  { label: 'streak', onClick: () => goTo('left') },
+                  { label: 'profile', onClick: () => goTo('right') },
+                  { label: 'lists', onClick: () => (subscribedLists.length || captures.length ? showLists(goTo) : openListPicker()) },
+                  { label: 'shop', onClick: () => goTo('down') },
+                ]}
+                onCapture={handleCapture}
+                onViewFinds={() => showLists(goTo, latestCapture?.listId)}
+                onNavigableChange={setNavigable}
+              />
+            )}
           />
         );
 
-      case 'profile':
-        return (
-          <Profile
-            totalFinds={captures.length}
-            points={userData.data?.points}
-            onSignOut={handleSignOut}
-            onClose={closeScreen}
-          />
-        );
-      
       case 'dailyFind':
         return (
           <DailyFind
@@ -359,46 +402,6 @@ export default function App() {
             onSave={handleSaveCapture}
             onCancel={closeScreen}
             onDone={currentCaptureFind?.fromList ? closeScreen : goHome}
-          />
-        );
-      
-      case 'listPage':
-        return (
-          <ListPage
-            subscribedListIds={subscribedLists}
-            initialListId={listPageListId}
-            captures={captures}
-            onCaptureItem={handleCaptureItem}
-            onUpdateNote={userData.updateLogNote}
-            onDelete={userData.deleteLog}
-            onAddList={openListPicker}
-            onClose={closeScreen}
-          />
-        );
-      
-      case 'streak':
-        return (
-          <Streak
-            streakData={{
-              ...streakData,
-              weekData: getWeekData(),
-            }}
-            totalFinds={captures.length}
-            showStreak={settings.showStreak}
-            onToggleStreak={handleToggleStreak}
-            deskSetup={userData.data?.deskSetup}
-            ownedDecor={ownedDecor}
-            onClose={closeScreen}
-          />
-        );
-
-      case 'desk':
-        return (
-          <DecorShop
-            ownedDecor={ownedDecor}
-            points={userData.data?.points}
-            onPurchase={userData.purchaseDecor}
-            onClose={closeScreen}
           />
         );
       

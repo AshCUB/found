@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadEnvelopeAssets } from './assets';
 import FindCard from './FindCard';
 import FindsPile from './FindsPile';
-import { DeskScene, preloadDesk, useDeskEditor } from '../DeskDecor';
-import { normalizeDeskSetup } from '../../data/deskDecor';
 import { getUserName } from '../../auth/session';
 import { formatNumericDate } from '../../utils/date';
 import './Envelope.css';
@@ -91,20 +89,20 @@ const ENVELOPE_PRESENTED = 'translateY(34%)';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// `nav` is the top bar's links to the other pages: [{ label, onClick }]. `onSaveDesk(setup)` saves the desk after it's
-// rearranged from the pencil button's panel.
+// The letter resting on the user's desk. The desk itself runs under the whole home row of pages (see DeskStrip), so
+// this is see-through except for its own controls. `nav` is the top bar's links to the other pages:
+// [{ label, onClick }]. `editing` is whether the desk is being arranged (the envelope can't be opened meanwhile).
+// `onNavigableChange(allowed)` reports whether dragging the desk may slide to another page (see PageBoard): not while
+// the envelope is open.
 export default function Envelope({
   dailyFinds = [],
   captures = [],
-  deskSetup,
-  ownedDecor,
   nav = [],
+  editing = false,
   onCapture,
   onViewFinds,
-  onSaveDesk,
+  onNavigableChange,
 }) {
-  const desk = useMemo(() => normalizeDeskSetup(deskSetup, ownedDecor), [deskSetup, ownedDecor]);
-  const editor = useDeskEditor({ desk, ownedDecor, onSave: onSaveDesk });
   const [assets, setAssets] = useState(null);
   const [userName, setUserName] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -124,11 +122,16 @@ export default function Envelope({
   const cardRef = useRef(null);
   const nextCardRef = useRef(null);
   const running = useRef(new Set());
+  const navigable = Boolean(assets) && phase === 'idle';
+
+  useEffect(() => {
+    onNavigableChange?.(navigable);
+  }, [navigable, onNavigableChange]);
 
   useEffect(() => {
     let active = true;
-    // The name and the user's desk are loaded alongside the envelope images, so the scene appears all at once.
-    Promise.all([loadEnvelopeAssets(), getUserName().catch(() => null), preloadDesk(desk)])
+    // The name is loaded alongside the envelope images, so the letter appears all at once.
+    Promise.all([loadEnvelopeAssets(), getUserName().catch(() => null)])
       .then(([result, name]) => {
         if (!active) return;
         setUserName(name);
@@ -277,7 +280,7 @@ export default function Envelope({
   const handleEnvelopeKey = (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    if (phase === 'idle' && !editor.editing) handleTap();
+    if (phase === 'idle' && !editing) handleTap();
   };
 
   const find = dailyFinds.length ? dailyFinds[findIndex % dailyFinds.length] : null;
@@ -388,15 +391,14 @@ export default function Envelope({
   };
 
   return (
-    <div className="envelope-scene" onClick={handleSceneClick}>
-      {/* The user's desk (Desk tab), with the letter resting on it. */}
-      {assets && <DeskScene setup={editor.setup} className="envelope-scene__desk" renderDecoration={editor.renderDecoration} />}
+    // Only catches presses itself while the envelope is in use (so a tap outside the card puts it away); otherwise they
+    // go through to the desk underneath.
+    <div className={`envelope-scene${phase === 'idle' ? '' : ' is-active'}`} onClick={handleSceneClick}>
       {assets && onViewFinds && (
         <div className="envelope-scene__pile">
           <FindsPile captures={captures} disabled={phase !== 'idle'} onOpen={onViewFinds} />
         </div>
       )}
-      <div className="envelope-scene__scrim" />
       <div ref={overlayRef} className="envelope-scene__overlay" />
 
       <header className="envelope-scene__header">
@@ -425,10 +427,10 @@ export default function Envelope({
             className="envelope"
             role={closed ? 'button' : undefined}
             tabIndex={closed ? 0 : undefined}
-            onClick={phase === 'idle' && !editor.editing ? handleTap : undefined}
+            onClick={phase === 'idle' && !editing ? handleTap : undefined}
             onKeyDown={closed ? handleEnvelopeKey : undefined}
             aria-label={closed ? (userName ? `Open envelope for ${userName}` : 'Open envelope') : undefined}
-            aria-disabled={closed ? phase === 'busy' || editor.editing : undefined}
+            aria-disabled={closed ? phase === 'busy' || editing : undefined}
           >
             <div ref={shiftRef} className="envelope__layer">
               <div ref={liftRef} className="envelope__layer">
@@ -477,12 +479,7 @@ export default function Envelope({
               <span>{SWIPES.left.allowed && '← save for later'}</span>
               <span>{SWIPES.right.allowed && 'capture it →'}</span>
             </p>
-          ) : (
-            <p className="envelope-scene__hint font-body" aria-live="polite">
-              {phase === 'idle' && !editor.editing ? 'tap the envelope' : '\u00a0'}
-            </p>
-          )}
-          {phase === 'idle' && editor.panel}
+          ) : null}
         </>
       )}
     </div>

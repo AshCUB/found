@@ -36,8 +36,14 @@ export const deskDecorations = catalog.decorations.map(({ id, name, description,
 export const MAX_DECORATIONS = 4;
 const DEFAULT_DECORATION_SIZE = 0.3;
 
-// Where newly added decorations go: the desk's corners, clear of the envelope in the middle.
-// Positions are the decoration's center as a share of the desk's width (x) and height (y).
+// The desk runs on under the pages beside home: the streak page to its left and the profile page to its right. x is
+// measured in screens from home's left edge (home is 0-1, the streak page -1-0, the profile page 1-2), y as a share of
+// the screen's height, so desks saved before the desk was widened stay on home.
+export const DESK_SPAN = [-1, 2];
+export const HOME_SPAN = [0, 1];
+
+// Where newly added decorations go: the corners of the screen being looked at, clear of the envelope in the middle.
+// Positions are the decoration's center as a share of the screen's width (x) and height (y).
 const PLACEMENT_SPOTS = [
   { x: 0.26, y: 0.2 },
   { x: 0.74, y: 0.22 },
@@ -45,7 +51,7 @@ const PLACEMENT_SPOTS = [
   { x: 0.75, y: 0.84 },
 ];
 
-// Romer's sticky note is always on the desk and doesn't count toward MAX_DECORATIONS.
+// Romer's sticky note is always on the desk (on home only) and doesn't count toward MAX_DECORATIONS.
 export const STICKY_NOTE_ID = 'sticky-note';
 export const STICKY_NOTE_SIZE = 0.26;
 const DEFAULT_STICKY_NOTE = { x: 0.76, y: 0.56, r: 12 };
@@ -57,7 +63,8 @@ export const decorationSize = (decoration) => decoration.size ?? DEFAULT_DECORAT
 // Whether the user can place the decoration: it's free or they bought it (`ownedIds`: bought decoration ids).
 export const isDecorationOwned = (decoration, ownedIds = []) => decoration.price === 0 || ownedIds.includes(decoration.id);
 
-const clamp01 = (value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5);
+const clampTo = ([lo, hi], value) => (Number.isFinite(value) ? Math.min(hi, Math.max(lo, value)) : (lo + hi) / 2);
+const clamp01 = (value) => clampTo(HOME_SPAN, value);
 
 // An angle in degrees, kept within 0-360 (0 for desks saved before decorations could be turned).
 export const normalizeRotation = (value) => (Number.isFinite(value) ? ((value % 360) + 360) % 360 : 0);
@@ -78,7 +85,7 @@ export function normalizeDeskSetup(saved, ownedIds = [], date = new Date()) {
   const decorations = (Array.isArray(saved?.decorations) ? saved.decorations : [])
     .filter((placed) => placed && owned(placed.id) && !seen.has(placed.id) && seen.add(placed.id))
     .slice(0, MAX_DECORATIONS)
-    .map(({ id, x, y, r }) => ({ id, x: clamp01(x), y: clamp01(y), r: normalizeRotation(r) }));
+    .map(({ id, x, y, r }) => ({ id, x: clampTo(DESK_SPAN, x), y: clamp01(y), r: normalizeRotation(r) }));
   const savedNote = saved?.note && typeof saved.note === 'object' ? saved.note : {};
   const position = { ...DEFAULT_STICKY_NOTE, ...savedNote };
   const note = {
@@ -92,8 +99,10 @@ export function normalizeDeskSetup(saved, ownedIds = [], date = new Date()) {
   return { materialId, decorations, note };
 }
 
-// The first placement spot not already near a placed decoration (or the center if all are taken).
-export function nextPlacementSpot(decorations) {
+// The first placement spot on the screen starting `offsetX` screens from home's left edge that isn't already near a
+// placed decoration (or that screen's center if all are taken).
+export function nextPlacementSpot(decorations, offsetX = 0) {
+  const spots = PLACEMENT_SPOTS.map((spot) => ({ ...spot, x: spot.x + offsetX }));
   const taken = (spot) => decorations.some((placed) => Math.hypot(placed.x - spot.x, placed.y - spot.y) < 0.1);
-  return PLACEMENT_SPOTS.find((spot) => !taken(spot)) ?? { x: 0.5, y: 0.5 };
+  return spots.find((spot) => !taken(spot)) ?? { x: offsetX + 0.5, y: 0.5 };
 }

@@ -72,7 +72,7 @@
 }
 
 .desk-editor__pencil {
-  position: absolute;
+  position: fixed;
   right: calc(env(safe-area-inset-right, 0px) + 16px);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
   z-index: 21;
@@ -108,7 +108,7 @@
 
 /* Slides in from the right over the desk; the desk stays visible beside it to drop decorations on. */
 .desk-editor__panel {
-  position: absolute;
+  position: fixed;
   top: 0;
   bottom: 0;
   right: 0;
