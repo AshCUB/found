@@ -1,10 +1,10 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
-import { focusLists, visibleFocusLists } from '../data/focusLists';
+import { useState, useEffect, useRef } from 'react';
+import { focusLists } from '../data/focusLists';
 import { useSignedPhotoUrls } from '../hooks/useSignedPhotoUrls';
 import { formatDayLabel } from '../utils/date';
 import ItemImage from './ItemImage';
 
-const PhotoIcon = () => (
+export const PhotoIcon = () => (
   <svg
     className="w-8 h-8 text-dark-grey"
     fill="none"
@@ -49,7 +49,7 @@ function CaptureActions({ capture, itemName, onUpdateNote, onDelete }) {
   };
 
   const remove = () => {
-    if (window.confirm(`Delete ${itemName} from your collection? This can't be undone.`)) run(() => onDelete(capture.id));
+    if (window.confirm(`Delete this find of ${itemName}? This can't be undone.`)) run(() => onDelete(capture.id));
   };
 
   return (
@@ -115,20 +115,29 @@ const ArrowButton = ({ direction, label, onClick }) => (
 
 const fullPhotoPath = (capture) => capture && (capture.photoPath ?? capture.thumbPath);
 
-// One find shown as a post, with arrows, swipes and the arrow keys moving to the newer/older find.
+const formatTime = (dateString) =>
+  new Date(dateString).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+export const describeCapture = (capture) => {
+  const list = focusLists.find((l) => l.id === capture.listId);
+  const item = list?.items.find((i) => i.id === capture.itemId);
+  return { itemName: item?.name || 'Unknown', listName: list?.name || 'Unknown', itemImage: item?.image || null };
+};
+
+// One find shown as a post, with arrows, swipes and the arrow keys moving to the previous/next find.
 // Shows the thumbnail until the full-size photo has loaded.
-function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe, onUpdateNote, onDelete }) {
+export default function FindDetail({ captures, index, onNavigate, onClose, backLabel, thumbUrls, onUpdateNote, onDelete }) {
   const capture = captures[index];
-  const newer = captures[index - 1];
-  const older = captures[index + 1];
-  const { urls, failed } = useSignedPhotoUrls([capture, newer, older].map(fullPhotoPath).filter(Boolean));
+  const prev = captures[index - 1];
+  const next = captures[index + 1];
+  const { urls, failed } = useSignedPhotoUrls([capture, prev, next].map(fullPhotoPath).filter(Boolean));
   const src = urls[fullPhotoPath(capture)] ?? thumbUrls[capture.thumbPath];
-  const { itemName, listName, itemImage } = describe(capture);
+  const { itemName, listName, itemImage } = describeCapture(capture);
   const scrollRef = useRef(null);
   const touchStart = useRef(null);
 
-  const goNewer = () => newer && onNavigate(index - 1);
-  const goOlder = () => older && onNavigate(index + 1);
+  const goPrev = () => prev && onNavigate(index - 1);
+  const goNext = () => next && onNavigate(index + 1);
 
   useEffect(() => {
     const { overflow } = document.body.style;
@@ -142,8 +151,8 @@ function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe,
     const handleKey = (e) => {
       if (e.target.closest?.('textarea, input')) return;
       if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft') goNewer();
-      else if (e.key === 'ArrowRight') goOlder();
+      else if (e.key === 'ArrowLeft') goPrev();
+      else if (e.key === 'ArrowRight') goNext();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -155,11 +164,11 @@ function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe,
 
   // Load the neighbouring photos ahead of time so moving between finds feels instant.
   useEffect(() => {
-    [newer, older].forEach((c) => {
+    [prev, next].forEach((c) => {
       const url = urls[fullPhotoPath(c)];
       if (url) new Image().src = url;
     });
-  }, [urls, newer, older]);
+  }, [urls, prev, next]);
 
   const handleTouchStart = (e) => {
     const t = e.touches[0];
@@ -173,8 +182,8 @@ function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe,
     const t = e.changedTouches[0];
     const dx = t.clientX - start.x;
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(t.clientY - start.y)) return;
-    if (dx < 0) goOlder();
-    else goNewer();
+    if (dx < 0) goNext();
+    else goPrev();
   };
 
   return (
@@ -192,7 +201,7 @@ function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe,
             className="font-buttons text-sm text-dark-grey hover:text-green transition-colors"
             autoFocus
           >
-            ← Collection
+            ← {backLabel}
           </button>
           <span className="font-body text-xs text-dark-grey">
             {index + 1} of {captures.length}
@@ -217,8 +226,8 @@ function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe,
             ) : (
               <ItemImage key={capture.id} src={itemImage} alt={itemName} fitPadding="p-xl" className="w-full h-full" />
             )}
-            {newer && <ArrowButton direction="left" label="Newer find" onClick={goNewer} />}
-            {older && <ArrowButton direction="right" label="Older find" onClick={goOlder} />}
+            {prev && <ArrowButton direction="left" label="Previous find" onClick={goPrev} />}
+            {next && <ArrowButton direction="right" label="Next find" onClick={goNext} />}
           </div>
           <div className="p-md">
             <h2 className="font-primary text-xl text-green mb-xs">{itemName}</h2>
@@ -239,152 +248,6 @@ function FindDetail({ captures, index, onNavigate, onClose, thumbUrls, describe,
           </div>
         </article>
       </div>
-    </div>
-  );
-}
-
-const formatTime = (dateString) =>
-  new Date(dateString).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-
-export default function Collection({
-  captures,
-  subscribedLists,
-  onUpdateNote,
-  onDelete,
-  onClose,
-}) {
-  const [filterListId, setFilterListId] = useState('all');
-  const [viewing, setViewing] = useState(null);
-
-  const filteredCaptures = useMemo(() => {
-    if (filterListId === 'all') {
-      return [...captures].sort((a, b) => new Date(b.date) - new Date(a.date));
-    }
-    return captures
-      .filter((c) => c.listId === filterListId)
-      .sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [captures, filterListId]);
-
-  // Kept in range when the open find is deleted; closes once nothing is left.
-  const viewingIndex = viewing === null ? -1 : Math.min(viewing, filteredCaptures.length - 1);
-
-  const listCount = new Set(captures.map((c) => c.listId)).size;
-
-  // Only the small thumbnails are needed here, signed in one batch.
-  const photos = useSignedPhotoUrls(filteredCaptures.map((c) => c.thumbPath).filter(Boolean));
-
-  const getListName = (listId) => {
-    const list = focusLists.find((l) => l.id === listId);
-    return list?.name || 'Unknown';
-  };
-
-  const describe = (capture) => {
-    const list = focusLists.find((l) => l.id === capture.listId);
-    const item = list?.items.find((i) => i.id === capture.itemId);
-    return { itemName: item?.name || 'Unknown', listName: list?.name || 'Unknown', itemImage: item?.image || null };
-  };
-
-  const filterLists = visibleFocusLists.filter(
-    (list) => subscribedLists.includes(list.id) || captures.some((c) => c.listId === list.id)
-  );
-
-  const chipClass = (active) =>
-    `font-buttons text-sm px-md py-sm rounded-full whitespace-nowrap transition-colors border-2 ${
-      active ? 'bg-green text-white border-green' : 'bg-white text-dark-grey border-transparent hover:border-green'
-    }`;
-
-  return (
-    <div className="min-h-screen bg-grey animate-fade-in pb-lg">
-      {/* Header */}
-      <div className="p-lg pb-md max-w-md mx-auto">
-        <button
-          onClick={onClose}
-          className="font-buttons text-sm text-dark-grey hover:text-green transition-colors mb-lg"
-        >
-          ← Back
-        </button>
-
-        <h1 className="font-primary text-3xl text-green mb-xs">
-          Collection
-        </h1>
-        <p className="font-body text-sm text-dark-grey mb-md">
-          {captures.length === 0
-            ? 'Everything you find will be kept here.'
-            : `${captures.length} ${captures.length === 1 ? 'find' : 'finds'} across ${listCount} ${listCount === 1 ? 'list' : 'lists'}`}
-        </p>
-
-        {/* Filter */}
-        {captures.length > 0 && filterLists.length > 1 && (
-          <div className="flex gap-xs overflow-x-auto pb-md">
-            <button onClick={() => setFilterListId('all')} aria-pressed={filterListId === 'all'} className={chipClass(filterListId === 'all')}>
-              All
-            </button>
-            {filterLists.map((list) => (
-              <button
-                key={list.id}
-                onClick={() => setFilterListId(list.id)}
-                aria-pressed={filterListId === list.id}
-                className={chipClass(filterListId === list.id)}
-              >
-                {list.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Captures List */}
-      <div className="px-lg max-w-md mx-auto">
-        {filteredCaptures.length === 0 ? (
-          <div className="bg-white p-lg rounded-lg text-center shadow-sm">
-            <p className="font-body text-sm text-dark-grey">
-              {captures.length === 0
-                ? "Nothing here yet. Open one of today's finds to make your first capture."
-                : `Nothing found from ${getListName(filterListId)} yet.`}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-[2px] rounded-lg overflow-hidden">
-            {filteredCaptures.map((capture, i) => {
-              const { itemName, itemImage } = describe(capture);
-              const thumbUrl = photos.urls[capture.thumbPath];
-              return (
-                <button
-                  key={capture.id}
-                  onClick={() => setViewing(i)}
-                  aria-label={`${itemName}, ${formatDayLabel(capture.date)}`}
-                  className="relative aspect-square bg-grey overflow-hidden hover:opacity-90 transition-opacity"
-                >
-                  {!capture.thumbPath ? (
-                    <ItemImage src={itemImage} alt="" fitPadding="p-sm" className="w-full h-full" />
-                  ) : thumbUrl ? (
-                    <img src={thumbUrl} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                  ) : (
-                    <span
-                      className={`absolute inset-0 flex items-center justify-center bg-white ${photos.failed ? '' : 'animate-pulse'}`}
-                    >
-                      {photos.failed && <PhotoIcon />}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {viewingIndex >= 0 && (
-        <FindDetail
-          captures={filteredCaptures}
-          index={viewingIndex}
-          onNavigate={setViewing}
-          onClose={() => setViewing(null)}
-          thumbUrls={photos.urls}
-          describe={describe}
-          onUpdateNote={onUpdateNote}
-          onDelete={onDelete}
-        />
-      )}
     </div>
   );
 }

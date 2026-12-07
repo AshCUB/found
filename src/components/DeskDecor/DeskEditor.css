@@ -248,6 +248,27 @@
   opacity: 0.55;
 }
 
+/* Romer's sticky note colors and outfits: tapped to choose; the chosen one is marked like a placed decoration. */
+.desk-editor__grid--small {
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+}
+
+.desk-editor__item--choice {
+  cursor: pointer;
+  touch-action: manipulation;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+.desk-editor__item--choice.is-placed img {
+  opacity: 1;
+}
+
+.desk-editor__grid--small .desk-editor__item--choice {
+  padding: 3px;
+}
+
 /* The desk is full, so it can't be added until another is taken off. */
 .desk-editor__item.is-unavailable {
   cursor: not-allowed;

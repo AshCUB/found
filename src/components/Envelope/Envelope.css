@@ -104,7 +104,7 @@
   pointer-events: none;
 }
 
-/* The latest finds as a small pile of prints in the desk's bottom-left corner; opens the collection. Under the
+/* The latest finds as a small pile of prints in the desk's bottom-left corner; opens the lists page. Under the
    overlay, so it darkens with the desk while a card is out (and can't be pressed then). */
 .envelope-scene__pile {
   position: absolute;

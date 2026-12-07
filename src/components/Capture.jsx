@@ -80,7 +80,7 @@ export default function Capture({
           )}
           <p className="font-buttons text-base text-dark-grey mb-xs">{dailyFind.item.name}</p>
           <h3 className="font-primary text-2xl text-green mb-md">
-            Added to your collection
+            Added to your list
           </h3>
           <p className="font-body text-sm text-dark-grey mb-lg">
             Now take a breath and look up.

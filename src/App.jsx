@@ -4,7 +4,6 @@ import Subscribe from './components/Subscribe';
 import DailyFind from './components/DailyFind';
 import Capture from './components/Capture';
 import ListPage from './components/ListPage';
-import Collection from './components/Collection';
 import Streak from './components/Streak';
 import Envelope from './components/Envelope';
 import { DecorShop } from './components/DeskDecor';
@@ -23,7 +22,7 @@ import { getAllDailyFinds, getAlternativeItem, storeDailyFinds, loadDailyFinds, 
 import { focusLists, isListVisible } from './data/focusLists';
 
 // Full-page screens open scrolled to the top; dailyFind and capture are overlays on top of home.
-const PAGE_SCREENS = ['intro', 'listPage', 'collection', 'streak', 'desk', 'profile'];
+const PAGE_SCREENS = ['intro', 'listPage', 'streak', 'desk', 'profile'];
 
 const SIGNED_OUT_ONLY_ROUTES = ['/sign-in', '/create-account'];
 const GET_STARTED_ROUTE = '/get-started';
@@ -210,13 +209,7 @@ export default function App() {
     return { ...find, item: item ?? find.item, captured: true, canSwap: false };
   }).sort((a, b) => a.captured - b.captured);
 
-  // How much of each selected list has been found, for the home page and list pages.
-  const listProgress = subscribedLists
-    .map((listId) => {
-      const list = focusLists.find((l) => l.id === listId);
-      return list && { listId, found: new Set(getCapturedItemIds(listId)).size, total: list.items.length };
-    })
-    .filter(Boolean);
+  const latestCapture = captures.reduce((latest, c) => (!latest || new Date(c.date) > new Date(latest.date) ? c : latest), null);
 
   // Screen handlers
   // Opens the list picker outside onboarding; finishing returns to the page it was opened from.
@@ -330,12 +323,11 @@ export default function App() {
             nav={[
               { label: 'streak', onClick: () => openScreen('streak') },
               { label: 'profile', onClick: () => openScreen('profile') },
-              { label: 'collection', onClick: () => openScreen('collection') },
-              { label: 'lists', onClick: () => (subscribedLists.length ? handleViewList(subscribedLists[0]) : openListPicker()) },
+              { label: 'lists', onClick: () => (subscribedLists.length || captures.length ? handleViewList(subscribedLists[0]) : openListPicker()) },
               { label: 'desk decor', onClick: () => openScreen('desk') },
             ]}
             onCapture={handleCapture}
-            onViewCollection={() => openScreen('collection')}
+            onViewFinds={() => handleViewList(latestCapture?.listId)}
           />
         );
 
@@ -375,24 +367,11 @@ export default function App() {
           <ListPage
             subscribedListIds={subscribedLists}
             initialListId={listPageListId}
-            listProgress={listProgress}
-            capturedItemIdsByList={subscribedLists.reduce((acc, listId) => {
-              acc[listId] = getCapturedItemIds(listId);
-              return acc;
-            }, {})}
-            onCaptureItem={handleCaptureItem}
-            onAddList={openListPicker}
-            onClose={closeScreen}
-          />
-        );
-      
-      case 'collection':
-        return (
-          <Collection
             captures={captures}
-            subscribedLists={subscribedLists}
+            onCaptureItem={handleCaptureItem}
             onUpdateNote={userData.updateLogNote}
             onDelete={userData.deleteLog}
+            onAddList={openListPicker}
             onClose={closeScreen}
           />
         );

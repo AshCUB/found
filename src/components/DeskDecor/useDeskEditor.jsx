@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   MAX_DECORATIONS,
+  STICKY_NOTE_ID,
   decorationSize,
   deskDecorations,
   isDecorationOwned,
   nextPlacementSpot,
   normalizeRotation,
 } from '../../data/deskDecor';
+import { STICKY_NOTE_COLORS, availableOutfits, stickyNoteImage } from '../../data/romer';
 import { envelopeArea, halfSizeOf, placeOnDesk } from './placement';
 import './DeskEditor.css';
 
@@ -26,11 +28,13 @@ const isInside = (element, x, y) => {
   return Boolean(box) && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 };
 
-// A tapped decoration wiggles in place (animating `rotate`, so its centering transform is untouched).
+// A tapped decoration gently wiggles in place (animating `rotate`, so its centering transform is untouched). On the
+// sticky note only Romer wiggles.
 const shake = (element) => {
   if (reducedMotion()) return;
-  element.getAnimations().forEach((animation) => animation.cancel());
-  element.animate({ rotate: ['0deg', '-6deg', '5deg', '-3deg', '2deg', '0deg'] }, { duration: 450, easing: 'ease-in-out' });
+  const target = element.querySelector('.desk-scene__romer') ?? element;
+  target.getAnimations().forEach((animation) => animation.cancel());
+  target.animate({ rotate: ['0deg', '-3deg', '2.5deg', '-1.5deg', '1deg', '0deg'] }, { duration: 600, easing: 'ease-in-out' });
 };
 
 // Arranging the full-screen desk behind the envelope. While editing, a side panel lists the decorations the user owns
@@ -77,11 +81,17 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
     save({ ...setup, decorations: [...setup.decorations, { id: decoration.id, ...spot, r: 0 }] });
   };
 
-  const remove = (id) => save({ ...setup, decorations: setup.decorations.filter((placed) => placed.id !== id) });
+  // Romer's sticky note always stays on the desk.
+  const remove = (id) =>
+    id !== STICKY_NOTE_ID && save({ ...setup, decorations: setup.decorations.filter((placed) => placed.id !== id) });
 
   // `changes` is a new position ({ x, y }) and/or rotation ({ r }).
   const update = (id, changes) =>
-    save({ ...setup, decorations: setup.decorations.map((placed) => (placed.id === id ? { ...placed, ...changes } : placed)) });
+    id === STICKY_NOTE_ID
+      ? save({ ...setup, note: { ...setup.note, ...changes } })
+      : save({ ...setup, decorations: setup.decorations.map((placed) => (placed.id === id ? { ...placed, ...changes } : placed)) });
+
+  const outfits = availableOutfits();
 
   useEffect(() => {
     if (!editing) {
@@ -131,7 +141,7 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
     if (turn) {
       event.preventDefault();
       update(placed.id, { r: normalizeRotation((placed.r ?? 0) + turn) });
-    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && placed.id !== STICKY_NOTE_ID) {
       event.preventDefault();
       remove(placed.id);
     }
@@ -191,7 +201,7 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
       return;
     }
 
-    setDropTarget(overPanel);
+    setDropTarget(overPanel && drag.id !== STICKY_NOTE_ID);
     drag.element.classList.add('is-dragging');
     const screen = viewport();
     drag.position = placeOnDesk(
@@ -245,7 +255,7 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
         drag.element.style.left = `${placed.x * 100}%`;
         drag.element.style.top = `${placed.y * 100}%`;
       }
-    } else if (overPanel) remove(drag.id);
+    } else if (overPanel && drag.id !== STICKY_NOTE_ID) remove(drag.id);
     else update(drag.id, drag.position);
   };
 
@@ -265,7 +275,9 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
         tabIndex={editing ? 0 : undefined}
         aria-label={
           editing
-            ? `${decoration.name}. Drag to move it, drag the handle or press [ and ] to turn it, or drag it onto the panel to take it off.`
+            ? `${decoration.name}. Drag to move it, drag the handle or press [ and ] to turn it${
+                placed.id === STICKY_NOTE_ID ? '' : ', or drag it onto the panel to take it off'
+              }.`
             : undefined
         }
         onClick={editing ? undefined : (event) => shake(event.currentTarget)}
@@ -327,6 +339,50 @@ export default function useDeskEditor({ desk, ownedDecor = [], onSave }) {
         </p>
 
         <div className="desk-editor__list">
+          <section className="desk-editor__category">
+            <h3 className="font-buttons">Sticky note</h3>
+            <div className="desk-editor__grid desk-editor__grid--small">
+              {STICKY_NOTE_COLORS.map((color) => {
+                const chosen = setup.note.color === color.id;
+                return (
+                  <button
+                    key={color.id}
+                    type="button"
+                    className={`desk-editor__item desk-editor__item--choice${chosen ? ' is-placed' : ''}`}
+                    aria-pressed={chosen}
+                    aria-label={`${color.name} sticky note`}
+                    onClick={() => !chosen && update(STICKY_NOTE_ID, { color: color.id })}
+                  >
+                    <img src={stickyNoteImage(color.id)} alt="" draggable="false" loading="lazy" decoding="async" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="desk-editor__category">
+            <h3 className="font-buttons">Romer's outfit</h3>
+            <div className="desk-editor__grid">
+              {outfits.map((outfit) => {
+                const chosen = setup.note.outfit === outfit.id;
+                return (
+                  <button
+                    key={outfit.id}
+                    type="button"
+                    className={`desk-editor__item desk-editor__item--choice${chosen ? ' is-placed' : ''}`}
+                    aria-pressed={chosen}
+                    aria-label={outfit.name}
+                    title={outfit.name}
+                    style={{ backgroundImage: `url('${stickyNoteImage(setup.note.color)}')` }}
+                    onClick={() => !chosen && update(STICKY_NOTE_ID, { outfit: outfit.id, outfitDefault: outfits[0].id })}
+                  >
+                    <img src={outfit.image} alt="" draggable="false" loading="lazy" decoding="async" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           {categories.length === 0 && <p className="desk-editor__empty font-body">You don't own any decorations yet.</p>}
           {categories.map((category) => (
             <section key={category} className="desk-editor__category">

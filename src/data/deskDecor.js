@@ -10,6 +10,7 @@
 // rest once bought (Supabase checks purchases and saved desks against supabase/desk_decor_prices.sql).
 import catalog from './deskDecorCatalog.json';
 import { TIER_PRICES } from './deskDecorTiers';
+import { DEFAULT_NOTE_COLOR, STICKY_NOTE_COLORS, defaultOutfit, resolveOutfit } from './romer';
 
 // Desk photos fill the screen behind the envelope, so portrait images work best.
 export const deskMaterials = catalog.materials.map(({ id, name }) => ({
@@ -44,6 +45,11 @@ const PLACEMENT_SPOTS = [
   { x: 0.75, y: 0.84 },
 ];
 
+// Romer's sticky note is always on the desk and doesn't count toward MAX_DECORATIONS.
+export const STICKY_NOTE_ID = 'sticky-note';
+export const STICKY_NOTE_SIZE = 0.26;
+const DEFAULT_STICKY_NOTE = { x: 0.76, y: 0.56, r: 12 };
+
 export const findDeskMaterial = (id) => deskMaterials.find((material) => material.id === id);
 export const findDeskDecoration = (id) => deskDecorations.find((decoration) => decoration.id === id);
 export const decorationSize = (decoration) => decoration.size ?? DEFAULT_DECORATION_SIZE;
@@ -58,9 +64,11 @@ export const normalizeRotation = (value) => (Number.isFinite(value) ? ((value % 
 
 // Turns a saved desk (or null for a new user) into one that's safe to show: unknown materials fall back to the default,
 // decorations no longer in the catalog, not owned (see isDecorationOwned) or repeated are dropped, positions are kept
-// on the desk, and at most MAX_DECORATIONS are kept. Shape: { materialId, decorations: [{ id, x, y, r }] }, where r is
-// how far the decoration is turned clockwise, in degrees.
-export function normalizeDeskSetup(saved, ownedIds = []) {
+// on the desk, and at most MAX_DECORATIONS are kept. Shape: { materialId, decorations: [{ id, x, y, r }], note }, where r
+// is how far the decoration is turned clockwise, in degrees. `note` is Romer's sticky note:
+// { x, y, r, color, outfit, outfitDefault }, with `outfit` resolved for `date` (see resolveOutfit) and `outfitDefault`
+// the default outfit on that date, saved alongside the user's pick.
+export function normalizeDeskSetup(saved, ownedIds = [], date = new Date()) {
   const materialId = findDeskMaterial(saved?.materialId) ? saved.materialId : DEFAULT_MATERIAL_ID;
   const seen = new Set();
   const owned = (id) => {
@@ -71,7 +79,17 @@ export function normalizeDeskSetup(saved, ownedIds = []) {
     .filter((placed) => placed && owned(placed.id) && !seen.has(placed.id) && seen.add(placed.id))
     .slice(0, MAX_DECORATIONS)
     .map(({ id, x, y, r }) => ({ id, x: clamp01(x), y: clamp01(y), r: normalizeRotation(r) }));
-  return { materialId, decorations };
+  const savedNote = saved?.note && typeof saved.note === 'object' ? saved.note : {};
+  const position = { ...DEFAULT_STICKY_NOTE, ...savedNote };
+  const note = {
+    x: clamp01(position.x),
+    y: clamp01(position.y),
+    r: normalizeRotation(position.r),
+    color: STICKY_NOTE_COLORS.some((color) => color.id === savedNote.color) ? savedNote.color : DEFAULT_NOTE_COLOR,
+    outfit: resolveOutfit(savedNote, date).id,
+    outfitDefault: defaultOutfit(date).id,
+  };
+  return { materialId, decorations, note };
 }
 
 // The first placement spot not already near a placed decoration (or the center if all are taken).

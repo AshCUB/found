@@ -31,3 +31,18 @@
   user-select: none;
   pointer-events: none;
 }
+
+/* Romer drawn on the note, below its tape. */
+.desk-scene__sticky-note {
+  position: relative;
+  display: block;
+}
+
+.desk-scene__decoration .desk-scene__romer {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: 72%;
+  translate: -50% -50%;
+  transform-origin: 50% 90%;
+}

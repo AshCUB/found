@@ -6,7 +6,7 @@ import ItemImage from '../ItemImage';
 
 // How many of the latest finds can be flipped through.
 const MAX_FINDS = 20;
-// A second click within this many ms opens the collection.
+// A second click within this many ms opens the lists page.
 const DOUBLE_CLICK_MS = 350;
 // The top print slides off the pile to the side (from wherever it is, e.g. lifted by hover), then is tucked back in
 // underneath, at the back of the pile.
@@ -29,7 +29,7 @@ const itemImage = (capture) =>
   focusLists.find((l) => l.id === capture.listId)?.items.find((i) => i.id === capture.itemId)?.image ?? null;
 
 // A small pile of the user's latest finds as prints, lying in a corner of the desk. One click puts the top print at
-// the bottom to show the next find; a double click opens the collection.
+// the bottom to show the next find; a double click opens the lists page on the newest find's list.
 export default function FindsPile({ captures, disabled, onOpen }) {
   const latest = useMemo(
     () => [...captures].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, MAX_FINDS),
@@ -82,7 +82,7 @@ export default function FindsPile({ captures, disabled, onOpen }) {
       className="finds-pile"
       onClick={handleClick}
       disabled={disabled}
-      aria-label={`Your latest finds. Click for the next one, double-click to open your collection (${captures.length} ${captures.length === 1 ? 'find' : 'finds'}).`}
+      aria-label={`Your latest finds. Click for the next one, double-click to see them on your lists (${captures.length} ${captures.length === 1 ? 'find' : 'finds'}).`}
     >
       {latest.map((capture, i) => {
         const position = pilePosition((i - (top % latest.length) + latest.length) % latest.length, latest.length);

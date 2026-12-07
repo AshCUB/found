@@ -257,7 +257,7 @@ export default function DeskDecor({ deskSetup, ownedDecor = [], points, onSave, 
           </p>
         </div>
         <p className="font-body text-xs text-dark-grey">
-          Your letters arrive here. Drag decorations to arrange them. Every find you add to your collection earns a point
+          Your letters arrive here. Drag decorations to arrange them. Every find you log earns a point
           to spend on new decorations.
         </p>
       </div>

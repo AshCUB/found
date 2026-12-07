@@ -100,7 +100,7 @@ export default function Envelope({
   ownedDecor,
   nav = [],
   onCapture,
-  onViewCollection,
+  onViewFinds,
   onSaveDesk,
 }) {
   const desk = useMemo(() => normalizeDeskSetup(deskSetup, ownedDecor), [deskSetup, ownedDecor]);
@@ -391,9 +391,9 @@ export default function Envelope({
     <div className="envelope-scene" onClick={handleSceneClick}>
       {/* The user's desk (Desk tab), with the letter resting on it. */}
       {assets && <DeskScene setup={editor.setup} className="envelope-scene__desk" renderDecoration={editor.renderDecoration} />}
-      {assets && onViewCollection && (
+      {assets && onViewFinds && (
         <div className="envelope-scene__pile">
-          <FindsPile captures={captures} disabled={phase !== 'idle'} onOpen={onViewCollection} />
+          <FindsPile captures={captures} disabled={phase !== 'idle'} onOpen={onViewFinds} />
         </div>
       )}
       <div className="envelope-scene__scrim" />

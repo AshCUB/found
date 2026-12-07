@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { focusLists, visibleFocusLists } from '../data/focusLists';
+import { useSignedPhotoUrls } from '../hooks/useSignedPhotoUrls';
+import { formatDayLabel } from '../utils/date';
+import FindDetail, { PhotoIcon } from './FindDetail';
 import ItemImage from './ItemImage';
 import ProgressBar from './ProgressBar';
 
@@ -16,12 +19,14 @@ const CORK_BOARD_BACKGROUND = {
 const POLAROID_FRAMES = [
   {
     src: 'images/list-frames/polaroid-blue-pin.webp',
+    tack: 'images/list-frames/polaroid-blue-pin-tack.webp',
     aspectRatio: '700 / 916',
     photo: { left: 6.64, top: 13.97, width: 86.96, height: 66.79 },
     labelTop: 86,
   },
   {
     src: 'images/list-frames/polaroid-red-pin.webp',
+    tack: 'images/list-frames/polaroid-red-pin-tack.webp',
     aspectRatio: '700 / 906',
     photo: { left: 5.91, top: 12.5, width: 83.29, height: 66.27 },
     labelTop: 85,
@@ -30,18 +35,48 @@ const POLAROID_FRAMES = [
 
 const CARD_ROTATIONS = [-1.8, 1.3, -0.9, 1.7];
 
+// Limits a layer to the frame image's opaque pixels, so a tint covers the frame but not the photo window.
+const frameMask = (src) => {
+  const mask = `url('${src}') center / 100% 100% no-repeat`;
+  return { mask, WebkitMask: mask };
+};
+
+const byNewest = (a, b) => new Date(b.date) - new Date(a.date);
+
 export default function ListPage({
   subscribedListIds,
   initialListId,
-  listProgress,
-  capturedItemIdsByList,
+  captures,
   onCaptureItem,
+  onUpdateNote,
+  onDelete,
   onAddList,
   onClose,
 }) {
+  // Lists the user has found things on stay here after they're removed, so every find can still be seen.
+  const listIds = [
+    ...subscribedListIds,
+    ...visibleFocusLists
+      .filter((l) => !subscribedListIds.includes(l.id) && captures.some((c) => c.listId === l.id))
+      .map((l) => l.id),
+  ];
   const [selectedListId, setSelectedListId] = useState(() =>
-    subscribedListIds.includes(initialListId) ? initialListId : subscribedListIds[0] || null
+    listIds.includes(initialListId) ? initialListId : listIds[0] || null
   );
+  const [viewing, setViewing] = useState(null);
+
+  const list = focusLists.find((l) => l.id === selectedListId);
+  // This list's finds in the order the items appear, newest first for items found more than once.
+  const listCaptures = useMemo(() => {
+    const order = new Map(list?.items.map((item, i) => [item.id, i]));
+    return captures
+      .filter((c) => c.listId === selectedListId && order.has(c.itemId))
+      .sort((a, b) => order.get(a.itemId) - order.get(b.itemId) || byNewest(a, b));
+  }, [captures, selectedListId, list]);
+  const photos = useSignedPhotoUrls(listCaptures.map((c) => c.thumbPath).filter(Boolean));
+
+  // Kept in range when the open find is deleted; closes once nothing is left.
+  const viewingIndex = viewing === null ? -1 : Math.min(viewing, listCaptures.length - 1);
 
   if (!selectedListId) {
     return (
@@ -67,16 +102,14 @@ export default function ListPage({
     );
   }
 
-  const list = focusLists.find((l) => l.id === selectedListId);
-  const capturedItemIds = capturedItemIdsByList[selectedListId] || [];
-  const { found = 0, total = list?.items.length ?? 0 } = listProgress.find((p) => p.listId === selectedListId) ?? {};
+  const found = new Set(listCaptures.map((c) => c.itemId)).size;
+  const total = list?.items.length ?? 0;
   const complete = total > 0 && found >= total;
   const canAddList = visibleFocusLists.some((l) => !subscribedListIds.includes(l.id));
 
-  const handleItemClick = (item) => {
-    if (!capturedItemIds.includes(item.id)) {
-      onCaptureItem(selectedListId, item);
-    }
+  const selectList = (listId) => {
+    setViewing(null);
+    setSelectedListId(listId);
   };
 
   return (
@@ -91,14 +124,14 @@ export default function ListPage({
         </button>
 
         {/* List Selector */}
-        {(subscribedListIds.length > 1 || canAddList) && (
+        {(listIds.length > 1 || canAddList) && (
           <div className="flex flex-wrap justify-center gap-xs pb-md">
-            {subscribedListIds.length > 1 && subscribedListIds.map((listId) => {
+            {listIds.length > 1 && listIds.map((listId) => {
               const l = focusLists.find((list) => list.id === listId);
               return (
                 <button
                   key={listId}
-                  onClick={() => setSelectedListId(listId)}
+                  onClick={() => selectList(listId)}
                   aria-pressed={selectedListId === listId}
                   className={`font-buttons text-sm px-md py-sm rounded-full whitespace-nowrap transition-colors border-2 ${
                     selectedListId === listId
@@ -165,25 +198,55 @@ export default function ListPage({
 
         {/* Items Grid */}
         <div className="grid grid-cols-2 gap-lg md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-          {list?.items.map((item, index) => (
-            <PolaroidCard
-              key={item.id}
-              item={item}
-              index={index}
-              isCaptured={capturedItemIds.includes(item.id)}
-              revealUnfound={REVEAL_UNFOUND_FINDS}
-              onCapture={() => handleItemClick(item)}
-            />
-          ))}
+          {list?.items.map((item, index) => {
+            const captureIndex = listCaptures.findIndex((c) => c.itemId === item.id);
+            return (
+              <PolaroidCard
+                key={item.id}
+                item={item}
+                index={index}
+                capture={listCaptures[captureIndex]}
+                photos={photos}
+                revealUnfound={REVEAL_UNFOUND_FINDS}
+                onClick={() => (captureIndex >= 0 ? setViewing(captureIndex) : onCaptureItem(selectedListId, item))}
+              />
+            );
+          })}
         </div>
       </div>
+
+      {viewingIndex >= 0 && (
+        <FindDetail
+          captures={listCaptures}
+          index={viewingIndex}
+          onNavigate={setViewing}
+          onClose={() => setViewing(null)}
+          backLabel={list?.name}
+          thumbUrls={photos.urls}
+          onUpdateNote={onUpdateNote}
+          onDelete={onDelete}
+        />
+      )}
     </div>
   );
 }
 
-function PolaroidCard({ item, index, isCaptured, revealUnfound, onCapture }) {
+// The user's own photo of a found item; the list's picture when it was found without one.
+function FoundPhoto({ capture, item, photos }) {
+  if (!capture.thumbPath) return <ItemImage src={item.image} alt={item.name} fitPadding="p-xs" className="h-full w-full" />;
+  const url = photos.urls[capture.thumbPath];
+  if (url) return <img src={url} alt={item.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />;
+  return (
+    <div className={`flex h-full w-full items-center justify-center bg-white ${photos.failed ? '' : 'animate-pulse'}`}>
+      {photos.failed && <PhotoIcon />}
+    </div>
+  );
+}
+
+function PolaroidCard({ item, index, capture, photos, revealUnfound, onClick }) {
   const frame = POLAROID_FRAMES[index % POLAROID_FRAMES.length];
   const rotation = CARD_ROTATIONS[index % CARD_ROTATIONS.length];
+  const isCaptured = !!capture;
   const visible = isCaptured || revealUnfound;
 
   const card = (
@@ -200,7 +263,9 @@ function PolaroidCard({ item, index, isCaptured, revealUnfound, onCapture }) {
           height: `${frame.photo.height}%`,
         }}
       >
-        {visible ? (
+        {isCaptured ? (
+          <FoundPhoto capture={capture} item={item} photos={photos} />
+        ) : visible ? (
           <ItemImage src={item.image} alt={item.name} fitPadding="p-xs" className="h-full w-full" />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-green/10">
@@ -215,26 +280,41 @@ function PolaroidCard({ item, index, isCaptured, revealUnfound, onCapture }) {
         draggable="false"
         className="pointer-events-none absolute inset-0 z-10 h-full w-full select-none object-fill"
       />
+      {isCaptured && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 bg-green"
+            style={frameMask(frame.src)}
+          />
+          <img
+            src={frame.tack}
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full select-none object-fill"
+          />
+        </>
+      )}
       {visible && (
         <p
-          className="absolute z-20 m-0 overflow-hidden text-ellipsis whitespace-nowrap text-center font-body text-[11px] leading-tight text-dark-grey"
+          className={`absolute z-20 m-0 overflow-hidden text-ellipsis whitespace-nowrap text-center font-body text-[11px] leading-tight ${
+            isCaptured ? 'text-white' : 'text-dark-grey'
+          }`}
           style={{ left: '11%', top: `${frame.labelTop}%`, width: '78%' }}
         >
           {item.name}
+          {isCaptured && <span className="block text-[10px] text-white/80">found {formatDayLabel(capture.date)}</span>}
         </p>
       )}
     </div>
   );
 
-  if (isCaptured) {
-    return <div>{card}</div>;
-  }
-
   return (
     <button
       type="button"
-      onClick={onCapture}
-      aria-label={revealUnfound ? `Capture ${item.name}` : 'Undiscovered item'}
+      onClick={onClick}
+      aria-label={isCaptured ? `View your find of ${item.name}` : revealUnfound ? `Capture ${item.name}` : 'Undiscovered item'}
       className="block w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left transition-transform duration-200 hover:scale-[1.03] focus:outline-none focus-visible:ring-4 focus-visible:ring-green/50"
     >
       {card}
